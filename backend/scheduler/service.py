@@ -490,6 +490,22 @@ class DataSyncScheduler:
         except Exception as e:
             logger.error(f"Failed to add code metrics collection job: {e}")
 
+        # Issue 看板 overview 缓存预热 — 间隔略小于缓存 TTL，让页面访问始终命中
+        try:
+            warmup_interval = max(
+                int(getattr(settings, "ISSUE_BOARD_WARMUP_INTERVAL_MINUTES", 4)), 1
+            )
+            self.scheduler.add_job(
+                self._warm_issue_board_cache_job,
+                trigger=IntervalTrigger(minutes=warmup_interval),
+                id="issue_board_cache_warmup",
+                name="Issue Board Overview Cache Warmup",
+                replace_existing=True,
+            )
+            logger.info("Issue board cache warmup scheduled every %s minutes", warmup_interval)
+        except Exception as e:
+            logger.error(f"Failed to add issue board warmup job: {e}", exc_info=True)
+
         # 贡献者数据采集任务 - 每日 2:00 全量评估
         try:
             self.scheduler.add_job(
@@ -1233,6 +1249,29 @@ class DataSyncScheduler:
             await db.commit()
         if task_id:
             logger.info("Queued NPU queue snapshot task %d", task_id)
+
+    @staticmethod
+    async def _warm_issue_board_cache_job() -> None:
+        """预热 Issue 看板 overview 缓存，让页面访问直接命中数据库缓存。
+
+        overview 冷启动要向 GitHub 发十几次搜索请求（约十几秒），预热把这段时间
+        从用户身上挪到后台。
+        """
+        from api.v1.issue_board import WARMUP_DAYS, refresh_overview_cache
+
+        async with SessionLocal() as db:
+            for days in WARMUP_DAYS:
+                try:
+                    result = await refresh_overview_cache(db, days)
+                except Exception as e:
+                    logger.error("Issue board warmup failed (days=%s): %s", days, e, exc_info=True)
+                    continue
+                if result.get("available"):
+                    logger.info("Issue board overview cache warmed (days=%s)", days)
+                else:
+                    logger.warning(
+                        "Issue board warmup skipped (days=%s): %s", days, result.get("reason")
+                    )
 
     @staticmethod
     async def _cleanup_resource_metrics_job() -> None:

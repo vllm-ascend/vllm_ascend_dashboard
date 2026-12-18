@@ -7,14 +7,15 @@
 - 标签分布：周期内新增 issue 的标签分布；另有「本周」「当天」两个口径，
   未打标签的 issue 归入「未添加标签」并固定排在第一位
 
-GitHub Search API 限流较紧（认证 30 次/分钟），因此 overview 结果在进程内缓存
-``CACHE_TTL_SECONDS``，并且每个查询最多翻 ``MAX_PAGES`` 页。
+性能：
+- overview 一次要发十几次搜索请求，必须串行拉取：并发会被 GitHub 二级限流直接 403
+- 结果按 ``days`` 缓存 ``CACHE_TTL_SECONDS``，缓存写在数据库里，多 worker 共享
+- 每个查询最多翻 ``MAX_PAGES`` 页（Search API 最多只能取到第 1000 条）
 """
 from __future__ import annotations
 
 import asyncio
 import logging
-import time
 from collections import Counter
 from datetime import UTC, date, datetime, timedelta
 from typing import Any
@@ -22,21 +23,28 @@ from typing import Any
 import httpx
 from fastapi import APIRouter, Query
 
-from api.deps import CurrentUser
+from api.deps import CurrentUser, DbSession
 from infrastructure.clients.github_http import GitHubAsyncClient
 from infrastructure.core.config import settings
 from infrastructure.core.github_credentials import global_github_credential
+from infrastructure.persistence.models import IssueBoardOverviewCache
 
 router = APIRouter()
 logger = logging.getLogger(__name__)
 
 MAX_PAGES = 10  # 每个查询最多翻 10 页，即 1000 条
 PAGE_SIZE = 100
-# Search API 限流（认证 30 次/分钟）下，翻页之间留一点间隔
-PAGE_INTERVAL_SECONDS = 0.4
+# Search API 有二级限流（认证 30 次/分钟 + 并发限制），翻页必须串行并留间隔；
+# 间隔 1 秒把瞬时速率压到限额附近，连续多次冷启动也不容易触发 403
+PAGE_INTERVAL_SECONDS = 1.0
+# 触发限流后的退避重试间隔（秒）
+RATE_LIMIT_BACKOFF_SECONDS = (5, 15)
 CACHE_TTL_SECONDS = 300
+# scheduler 定时预热的统计周期。只预热前端默认的 30 天：一次预热要发十几次
+# 搜索请求，再加周期会顶到 GitHub 搜索接口 30 次/分钟的限额
+WARMUP_DAYS = (30,)
 
-_overview_cache: dict[int, tuple[float, dict[str, Any]]] = {}
+# 同进程内并发请求同一个 days 时只算一次；跨进程靠数据库缓存去重
 _overview_lock = asyncio.Lock()
 
 
@@ -138,16 +146,21 @@ async def _search(
     sort: str = "created",
     order: str = "desc",
 ) -> dict[str, Any]:
-    response = await client.get(
-        "/search/issues",
-        params={
-            "q": query,
-            "sort": sort,
-            "order": order,
-            "per_page": per_page,
-            "page": page,
-        },
-    )
+    params = {
+        "q": query,
+        "sort": sort,
+        "order": order,
+        "per_page": per_page,
+        "page": page,
+    }
+    response = await client.get("/search/issues", params=params)
+    # 触发二级限流（403/429）时退避重试；配额用尽或权限问题重试也没用，会在下面抛出
+    for delay in RATE_LIMIT_BACKOFF_SECONDS:
+        if response.status_code not in (403, 429):
+            break
+        logger.warning("Issue 看板触发 GitHub 限流，%s 秒后重试", delay)
+        await asyncio.sleep(delay)
+        response = await client.get("/search/issues", params=params)
     response.raise_for_status()
     return response.json()
 
@@ -155,25 +168,24 @@ async def _search(
 async def _search_all(
     client: GitHubAsyncClient, query: str
 ) -> tuple[list[dict[str, Any]], int, bool]:
-    """翻页拉取全部命中项，返回 (条目, total_count, 是否被截断)。"""
+    """翻页拉取全部命中项，返回 (条目, total_count, 是否被截断)。
+
+    先取第 1 页拿到 ``total_count``，据此算出总页数，再逐页拉取。
+
+    这里必须串行并留间隔：GitHub 对搜索接口有二级限流，并发拉取会被直接 403
+    （实测 4 路并发就会触发，即使配额还剩很多）。
+    """
     first = await _search(client, query, page=1)
     total = int(first.get("total_count") or 0)
     items = list(first.get("items") or [])
-    truncated = total > len(items)
 
-    page = 2
-    while page <= MAX_PAGES and len(items) < total:
+    pages = min((total + PAGE_SIZE - 1) // PAGE_SIZE, MAX_PAGES)
+    for page in range(2, pages + 1):
         await asyncio.sleep(PAGE_INTERVAL_SECONDS)
         data = await _search(client, query, page=page)
-        batch = data.get("items") or []
-        if not batch:
-            break
-        items.extend(batch)
-        truncated = total > len(items)
-        if len(batch) < PAGE_SIZE:
-            break
-        page += 1
-    return items, total, truncated
+        items.extend(data.get("items") or [])
+
+    return items, total, total > len(items)
 
 
 def _week_start(moment: datetime) -> datetime:
@@ -326,20 +338,74 @@ async def _build_overview(days: int) -> dict[str, Any]:
     }
 
 
+def _utcnow_naive() -> datetime:
+    """与缓存表的 DATETIME 列对齐：不带时区的 UTC 时间。"""
+    return datetime.now(UTC).replace(tzinfo=None)
+
+
+async def _read_cache(db: DbSession, days: int) -> dict[str, Any] | None:
+    """读数据库缓存；不存在、已过期或读取失败都当作未命中。"""
+    try:
+        row = await db.get(IssueBoardOverviewCache, days)
+    except Exception as exc:  # noqa: BLE001 - 缓存读不到不应该影响主流程
+        logger.warning("Issue 看板缓存读取失败：%s", type(exc).__name__)
+        await db.rollback()
+        return None
+    if row is None or not isinstance(row.payload, dict):
+        return None
+    if _utcnow_naive() - row.generated_at > timedelta(seconds=CACHE_TTL_SECONDS):
+        return None
+    return row.payload
+
+
+async def _write_cache(db: DbSession, days: int, result: dict[str, Any]) -> None:
+    """把算好的 overview 写进缓存表，同一 days 覆盖更新。"""
+    try:
+        generated = _parse_time(result.get("generated_at")) or datetime.now(UTC)
+        row = await db.get(IssueBoardOverviewCache, days)
+        if row is None:
+            row = IssueBoardOverviewCache(days=days)
+            db.add(row)
+        row.payload = result
+        row.generated_at = generated.replace(tzinfo=None)
+        await db.commit()
+    except Exception as exc:  # noqa: BLE001 - 缓存写不进去不影响本次返回
+        logger.warning("Issue 看板缓存写入失败：%s", type(exc).__name__)
+        await db.rollback()
+
+
+async def refresh_overview_cache(db: DbSession, days: int) -> dict[str, Any]:
+    """重新计算 overview 并写入缓存表。
+
+    API 缓存未命中时和 scheduler 定时预热共用这一个入口。
+    """
+    result = await _build_overview(days)
+    if result.get("available"):
+        await _write_cache(db, days, result)
+    return result
+
+
 @router.get("/overview")
 async def get_overview(
+    db: DbSession,
     _: CurrentUser,
     days: int = Query(default=90, ge=7, le=365, description="统计周期天数"),
 ) -> dict[str, Any]:
-    """Issue 总览：总数、周期新增/关闭、平均关闭时长、周趋势、标签与作者分布。"""
+    """Issue 总览：总数、周期新增/关闭、平均关闭时长、周趋势、标签分布。
+
+    结果按 days 缓存 ``CACHE_TTL_SECONDS``，缓存写在数据库里，多 worker 共享；
+    scheduler 会定时预热 ``WARMUP_DAYS``，页面访问通常直接命中。
+    """
+    cached = await _read_cache(db, days)
+    if cached:
+        return {**cached, "cached": True}
+
     async with _overview_lock:
-        cached = _overview_cache.get(days)
-        if cached and time.monotonic() - cached[0] < CACHE_TTL_SECONDS:
-            return {**cached[1], "cached": True}
-        result = await _build_overview(days)
-        if result.get("available"):
-            _overview_cache[days] = (time.monotonic(), result)
-        return result
+        # 等锁期间可能已经有别的请求写好了缓存
+        cached = await _read_cache(db, days)
+        if cached:
+            return {**cached, "cached": True}
+        return await refresh_overview_cache(db, days)
 
 
 @router.get("/issues")
