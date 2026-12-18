@@ -1537,3 +1537,4 @@ from infrastructure.persistence.models.daily_pipeline_tracking import (
     DailyPipelineProcessNodeExecution,
     DailyPipelineVersionFlow,
 )
+from infrastructure.persistence.models.issue_board import IssueBoardOverviewCache
