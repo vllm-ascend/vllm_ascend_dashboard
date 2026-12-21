@@ -19,13 +19,16 @@ CONFIG_FILTER="config_key NOT IN ('e2e_feature_coverage','pr_pipeline_coverage_b
 
 core_dump() {
     local db table tables
-    local -a ignored=() configs=() annotated=()
+    local -a ignored=() configs=() annotated=() evaluations=()
     for db in "$@"; do
         tables="$(mysql_root_exec "SELECT TABLE_NAME FROM information_schema.TABLES WHERE TABLE_SCHEMA='$db'")" || return 1
         [[ -n "$tables" ]] || return 1
         for table in "${SCHEMA_ONLY[@]}"; do
             ignored+=("--ignore-table=$db.$table")
         done
+        if grep -Fxq ci_analysis_evaluations <<< "$tables"; then
+            evaluations+=("$db")
+        fi
         if grep -Fxq project_dashboard_config <<< "$tables"; then
             ignored+=("--ignore-table=$db.project_dashboard_config")
             configs+=("$db")
@@ -44,6 +47,12 @@ core_dump() {
     local -a rows=("${opts[@]}" --no-create-info --no-create-db)
     dump_mysql "${opts[@]}" --no-data --databases "$@" || return 1
     dump_mysql "${rows[@]}" "${ignored[@]}" --databases "$@" || return 1
+    # Preserve standalone human reviews, not the large generated reports.
+    # Emit ON DELETE SET NULL semantics into the restore stream only: the
+    # excluded parent rows were never inserted, so no FK action fires.
+    for db in "${evaluations[@]}"; do
+        printf 'UPDATE `%s`.`ci_analysis_evaluations` SET analysis_id=NULL WHERE analysis_id IS NOT NULL;\n' "$db"
+    done
     # Separate reads for mixed-purpose tables. Check annotation links again
     # in the disposable MySQL before publishing this archive as verified.
     for db in "${configs[@]}"; do

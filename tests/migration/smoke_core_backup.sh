@@ -25,6 +25,11 @@ CREATE TABLE users (id INT PRIMARY KEY);
 INSERT INTO users VALUES (1);
 CREATE TABLE app_logs (message TEXT);
 INSERT INTO app_logs VALUES ('exclude-log');
+CREATE TABLE job_failure_analysis (id INT PRIMARY KEY, report TEXT);
+INSERT INTO job_failure_analysis VALUES (7,'exclude-analysis-report');
+CREATE TABLE ci_analysis_evaluations (analysis_id INT NULL, reason TEXT,
+    FOREIGN KEY (analysis_id) REFERENCES job_failure_analysis(id) ON DELETE SET NULL);
+INSERT INTO ci_analysis_evaluations VALUES (7,'keep-review');
 CREATE TABLE project_dashboard_config (config_key VARCHAR(80) PRIMARY KEY, config_value TEXT);
 INSERT INTO project_dashboard_config VALUES ('github','keep-config'),('pr_pipeline_coverage_lines','exclude-cache');
 CREATE TABLE test_runs (id INT PRIMARY KEY, label TEXT);
@@ -45,10 +50,11 @@ flock -n 8
 backup --core
 core=$(backup --check-latest --core --silent)
 zstd -dc "$core" > "$tmp/core.sql"
-for expected in keep-config keep-run keep-manual log_trigger 'CREATE TABLE `app_logs`'; do
+for expected in keep-config keep-run keep-manual keep-review log_trigger 'CREATE TABLE `app_logs`'; do
     grep -Fq "$expected" "$tmp/core.sql"
 done
 if grep -q 'exclude-' "$tmp/core.sql"; then exit 1; fi
+[[ "$(sql <<< 'SELECT analysis_id FROM ci_analysis_evaluations')" = 7 ]]
 if backup --check-latest --full; then exit 1; fi
 server_uuid=$(sql <<< 'SELECT @@server_uuid')
 touch "$DASHBOARD_BACKUP_DIR/.schema-$server_uuid"
