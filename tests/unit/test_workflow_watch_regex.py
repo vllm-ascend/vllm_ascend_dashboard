@@ -284,69 +284,76 @@ def test_dual_rule_collect_all_track_specific_input_in_run_sync() -> None:
 
 
 @pytest.mark.asyncio
-async def test_refresh_single_run_resolves_inputs_before_track_failures(monkeypatch) -> None:
+@pytest.mark.parametrize(
+    ("request_id", "expected_track"),
+    [("manual-debug", False), ("presmoke", True), ("", True)],
+)
+async def test_refresh_single_run_resolves_inputs_before_track_failures(
+    monkeypatch,
+    request_id: str,
+    expected_track: bool,
+) -> None:
     cfg = _build_dual_a2_watch_config()
     monkeypatch.setattr("services.ci_run_sync.get_watch_config", AsyncMock(return_value=cfg))
 
-    for request_id, expected_track in [("manual-debug", False), ("presmoke", True), ("", True)]:
-        call_order: list[str] = []
-        captured_track: list[bool] = []
+    call_order: list[str] = []
+    captured_track: list[bool] = []
 
-        run = SimpleNamespace(
-            run_id=2001,
-            workflow_name="Nightly-A2",
-            branch="main",
-            event="workflow_dispatch",
-            status="completed",
-            conclusion="failure",
-            data='{"name": "Nightly-A2", "path": ".github/workflows/schedule_nightly_test_a2.yaml"}',
-        )
-        db = SimpleNamespace(
-            execute=AsyncMock(return_value=SimpleNamespace(scalar_one_or_none=lambda: run)),
-            commit=AsyncMock(),
-        )
-        github_client = SimpleNamespace(
-            get_workflow_run=AsyncMock(
-                return_value={
-                    "id": 2001,
-                    "name": "Nightly-A2",
-                    "path": ".github/workflows/schedule_nightly_test_a2.yaml",
-                    "head_branch": "main",
-                    "event": "workflow_dispatch",
-                    "status": "completed",
-                    "conclusion": "failure",
-                }
-            ),
-            get_job_list=AsyncMock(
-                return_value=[
-                    {"id": 9001, "status": "completed", "conclusion": "skipped"},
-                    {"id": 9002, "status": "completed", "conclusion": "failure"},
-                ]
-            ),
-        )
+    run = SimpleNamespace(
+        run_id=2001,
+        workflow_name="Nightly-A2",
+        branch="main",
+        event="workflow_dispatch",
+        status="completed",
+        conclusion="failure",
+        data='{"name": "Nightly-A2", "path": ".github/workflows/schedule_nightly_test_a2.yaml"}',
+    )
+    db = SimpleNamespace(
+        execute=AsyncMock(return_value=SimpleNamespace(scalar_one_or_none=lambda: run)),
+        commit=AsyncMock(),
+    )
+    github_client = SimpleNamespace(
+        get_workflow_run=AsyncMock(
+            return_value={
+                "id": 2001,
+                "name": "Nightly-A2",
+                "path": ".github/workflows/schedule_nightly_test_a2.yaml",
+                "head_branch": "main",
+                "event": "workflow_dispatch",
+                "status": "completed",
+                "conclusion": "failure",
+            }
+        ),
+        get_job_list=AsyncMock(
+            return_value=[
+                {"id": 9001, "status": "completed", "conclusion": "skipped"},
+                {"id": 9002, "status": "completed", "conclusion": "failure"},
+            ]
+        ),
+    )
 
-        async def _fake_load_inputs(_db, _repo, run_meta, **_kwargs):
-            call_order.append("load_inputs")
-            assert run_meta[2001]["sample_job_id"] == 9002
-            return {2001: SimpleNamespace(inputs_json={"request_id": request_id})}
+    async def _fake_load_inputs(_db, _repo, run_meta, **_kwargs):
+        call_order.append("load_inputs")
+        assert run_meta[2001]["sample_job_id"] == 9002
+        return {2001: SimpleNamespace(inputs_json={"request_id": request_id})}
 
-        async def _fake_upsert(_db, run_obj, _live_run, _live_jobs, *, repository, track_failures):
-            del repository
-            call_order.append("upsert")
-            captured_track.append(track_failures)
-            return run_obj, [], {"inserted": 0, "updated": 0, "deleted": 0}
+    async def _fake_upsert(_db, run_obj, _live_run, _live_jobs, *, repository, track_failures):
+        del repository
+        call_order.append("upsert")
+        captured_track.append(track_failures)
+        return run_obj, [], {"inserted": 0, "updated": 0, "deleted": 0}
 
-        monkeypatch.setattr("services.ci_run_sync.load_or_fetch_run_inputs", _fake_load_inputs)
-        monkeypatch.setattr("services.ci_run_sync.upsert_run_and_jobs_from_github", _fake_upsert)
+    monkeypatch.setattr("services.ci_run_sync.load_or_fetch_run_inputs", _fake_load_inputs)
+    monkeypatch.setattr("services.ci_run_sync.upsert_run_and_jobs_from_github", _fake_upsert)
 
-        await refresh_single_run_from_github(
-            db,  # type: ignore[arg-type]
-            2001,
-            github_client=github_client,  # type: ignore[arg-type]
-            fetch_inputs=False,
-        )
-        assert call_order == ["load_inputs", "upsert"]
-        assert captured_track == [expected_track]
+    await refresh_single_run_from_github(
+        db,  # type: ignore[arg-type]
+        2001,
+        github_client=github_client,  # type: ignore[arg-type]
+        fetch_inputs=False,
+    )
+    assert call_order == ["load_inputs", "upsert"]
+    assert captured_track == [expected_track]
 
 
 @pytest.mark.asyncio
