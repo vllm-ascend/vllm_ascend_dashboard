@@ -42,9 +42,16 @@ async def ci_mysql_session():
     ]
     await reset_tables(engine, tables)
     factory = async_sessionmaker(engine, class_=AsyncSession, expire_on_commit=False)
-    async with factory() as session:
-        yield session
-    await engine.dispose()
+    try:
+        async with factory() as session:
+            yield session
+    finally:
+        from infrastructure.clients import github_cache
+
+        github_cache._cache_instances.clear()
+        if hasattr(github_cache, "_github_cache"):
+            github_cache._github_cache = None
+        await engine.dispose()
 
 
 @pytest.mark.asyncio
