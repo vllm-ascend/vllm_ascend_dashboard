@@ -350,7 +350,7 @@ services:
       - DATA_DIR=/app/data
       - NODE_ID=collector-prod-1
       - CAPABILITIES=python
-      - CI_AUTO_FAILURE_ANALYSIS_MAX_CONCURRENT=${CI_AUTO_FAILURE_ANALYSIS_MAX_CONCURRENT:-1}
+      - CI_AUTO_FAILURE_ANALYSIS_MAX_CONCURRENT=${CI_AUTO_FAILURE_ANALYSIS_MAX_CONCURRENT:-2}
     command: python -m collector
     volumes:
       - backend_data:/app/data
