@@ -13,7 +13,7 @@ class BuildPlanFilterOptions(BaseModel):
     commit_types: list[str]
     build_types: list[str]
 
-from api.deps import CurrentSuperAdminUser, CurrentUser, DbSession
+from api.deps import CurrentSuperAdminUser, DbSession
 from contracts.schemas.contributor_board import (
     BuildOptimizationStats,
     BuildPlanEvaluateRequest,
@@ -117,7 +117,7 @@ async def get_build_optimization_stats(
 @router.post("/builds/evaluate", response_model=BuildPlanResponse)
 async def evaluate_build(
     request: BuildPlanEvaluateRequest,
-    _user: CurrentUser,
+    _access: CurrentSuperAdminUser,
 ):
     """对新 PR 评估构建策略"""
     service = get_contributor_board_service()

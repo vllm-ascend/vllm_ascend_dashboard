@@ -514,12 +514,13 @@ def create_app() -> FastAPI:
     class _AuthNoStoreMiddleware:
         """Pure ASGI middleware ensuring /api/v1/auth/* responses are never cached."""
 
-        def __init__(self, asgi_app):
-            self.asgi_app = asgi_app
+        def __init__(self, app):
+            self.app = app
 
         async def __call__(self, scope, receive, send):
-            if scope.get("type") != "http" or not str(scope.get("path", "")).startswith("/api/v1/auth"):
-                await self.asgi_app(scope, receive, send)
+            path = str(scope.get("path", ""))
+            if scope.get("type") != "http" or not (path == "/api/v1/auth" or path.startswith("/api/v1/auth/")):
+                await self.app(scope, receive, send)
                 return
 
             async def send_wrapper(message):
@@ -530,7 +531,7 @@ def create_app() -> FastAPI:
                         message = {**message, "headers": headers}
                 await send(message)
 
-            await self.asgi_app(scope, receive, send_wrapper)
+            await self.app(scope, receive, send_wrapper)
 
     app.add_middleware(_AuthNoStoreMiddleware)
 

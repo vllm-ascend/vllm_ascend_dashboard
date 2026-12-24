@@ -5,26 +5,29 @@ import './index.css'
 import ErrorBoundary from './components/ErrorBoundary.tsx'
 
 // Recover cleanly when a deploy invalidates old hashed lazy-loaded route chunks.
-const CHUNK_RELOAD_KEY = 'vite_preload_error_reloaded'
+// Uses a 15s timestamp cooldown so a persistently failing chunk never triggers an infinite reload loop.
+const CHUNK_RELOAD_TS_KEY = 'vite_preload_error_last_reload'
+const CHUNK_RELOAD_COOLDOWN_MS = 15_000
 window.addEventListener('vite:preloadError', (event) => {
-  event.preventDefault()
+  const now = Date.now()
   try {
-    if (sessionStorage.getItem(CHUNK_RELOAD_KEY) === '1') {
-      sessionStorage.removeItem(CHUNK_RELOAD_KEY)
+    const lastReload = Number(sessionStorage.getItem(CHUNK_RELOAD_TS_KEY) || '0')
+    if (
+      Number.isFinite(lastReload) &&
+      lastReload > 0 &&
+      now >= lastReload &&
+      now - lastReload < CHUNK_RELOAD_COOLDOWN_MS
+    ) {
       return
     }
-    sessionStorage.setItem(CHUNK_RELOAD_KEY, '1')
+    sessionStorage.setItem(CHUNK_RELOAD_TS_KEY, String(now))
   } catch {
-    // Ignore storage access errors and still attempt reload
+    // Storage unavailable (e.g. private mode); let ErrorBoundary handle instead of risking a reload loop
+    return
   }
+  event.preventDefault()
   window.location.reload()
 })
-
-try {
-  sessionStorage.removeItem(CHUNK_RELOAD_KEY)
-} catch {
-  // Ignore storage access errors
-}
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
