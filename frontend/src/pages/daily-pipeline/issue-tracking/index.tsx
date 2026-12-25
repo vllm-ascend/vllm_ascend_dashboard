@@ -22,7 +22,12 @@ import type { FailedCaseFilters } from './failedCaseFilters'
 import '../collection/Collection.css'
 import '../shared/DailyStableTabs.css'
 
-const processingResultColors = { 已结束: '#8c8c8c', 成功: '#389e0d', 失败: '#cf1322', 执行中: '#faad14' }
+const processingResultColors = {
+  已结束: 'var(--text-tertiary)',
+  成功: 'var(--status-success)',
+  失败: 'var(--status-danger)',
+  执行中: 'var(--status-warning)',
+}
 const filterOptions = (values: string[]) => [...new Set(values)].map((value) => ({ label: value, value }))
 const selectField = (values: string[], placeholder: string) => ({
   mode: 'multiple' as const, options: filterOptions(values), placeholder, allowClear: true, style: { width: '100%' },

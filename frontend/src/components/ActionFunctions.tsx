@@ -94,10 +94,10 @@ export function WorkflowCreatePage() {
       <Button aria-label="返回函数列表" title="返回函数列表" icon={<ArrowLeftOutlined />} onClick={back} disabled={save.isPending} />
       <h1>{id ? '编辑函数' : '新建'}</h1>
     </header>
-    {permission.isPending ? <Spin /> : permission.isError || !permission.data ?
+    {permission.isPending ? <div className="quick-action-state"><Spin /></div> : permission.isError || !permission.data ?
       <Alert type="warning" showIcon message={permission.isError ? '权限加载失败' : '需要 Actions 模块操作权限'} /> :
       existing.isError ? <Alert type="error" showIcon message={getWorkflowActionError(existing.error)} /> :
-      id && !existing.data ? <Spin /> :
+      id && !existing.data ? <div className="quick-action-state"><Spin /></div> :
       <Form id="action-function-editor" className="function-form-panel" form={form} key={id ?? 'new'}
         layout="vertical"
         initialValues={
@@ -139,7 +139,7 @@ export function WorkflowCreatePage() {
             </div>
             <div className="function-editor-surface">
               <div className="function-editor-file"><CodeOutlined />function.py</div>
-              <Suspense fallback={<Spin />}>
+              <Suspense fallback={<div className="quick-action-state"><Spin /></div>}>
                 <Form.Item name="source" rules={[
                   { required: true, whitespace: true, message: '请输入函数代码' },
                   { max: 16000, message: '函数代码最多 16000 个字符' },

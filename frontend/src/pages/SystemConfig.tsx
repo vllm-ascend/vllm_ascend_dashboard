@@ -72,6 +72,7 @@ import {
 import type { ModelSyncConfig, ModelSyncConfigCreate } from '../types/models'
 import dayjs from 'dayjs'
 import type { ColumnsType } from 'antd/es/table'
+import './SystemConfig.css'
 
 const { Text, Title } = Typography
 
@@ -652,6 +653,44 @@ function SystemConfig() {
     setIsAppConfigModalOpen(true)
   }
 
+  // 打开项目动态配置编辑
+  const handleOpenDailySummaryConfig = () => {
+    dailySummaryConfigForm.setFieldsValue({
+      enabled: dailySummaryConfig?.enabled ?? true,
+      cron_hour: dailySummaryConfig?.cron_hour ?? 8,
+      cron_minute: dailySummaryConfig?.cron_minute ?? 0,
+      timezone: dailySummaryConfig?.timezone ?? 'Asia/Shanghai',
+      projects: dailySummaryConfig?.projects ?? [],
+    })
+    setIsDailySummaryConfigModalOpen(true)
+  }
+
+  // 打开系统提示词编辑
+  const handleOpenSystemPromptModal = () => {
+    systemPromptForm.setFieldsValue({
+      ascend: systemPromptConfig?.prompts?.ascend || '',
+      vllm: systemPromptConfig?.prompts?.vllm || '',
+    })
+    setIsSystemPromptModalOpen(true)
+  }
+
+  // 打开 Commit 分析系统提示词编辑
+  const handleOpenCommitAnalysisPromptModal = () => {
+    commitAnalysisPromptForm.setFieldsValue({
+      ascend: commitAnalysisPromptConfig?.prompts?.ascend || '',
+      vllm: commitAnalysisPromptConfig?.prompts?.vllm || '',
+    })
+    setIsCommitAnalysisPromptModalOpen(true)
+  }
+
+  // 打开 CI 失败分析系统提示词编辑
+  const handleOpenCIFailureAnalysisPromptModal = () => {
+    ciFailureAnalysisPromptForm.setFieldsValue({
+      default: ciFailureAnalysisPromptConfig?.prompts?.default || '',
+    })
+    setIsCIFailureAnalysisPromptModalOpen(true)
+  }
+
   // 打开 GitHub 配置编辑
   const handleOpenGitHubConfig = () => {
     gitHubConfigForm.setFieldsValue({
@@ -684,6 +723,7 @@ function SystemConfig() {
   // 系统信息 Tab 内容
   const systemInfoTabContent = (
     <Card
+      className="sysconf-card"
       title={
         <span>
           <InfoCircleOutlined style={{ marginRight: 8 }} />
@@ -692,232 +732,253 @@ function SystemConfig() {
       }
       loading={configLoading}
     >
-      <Space direction="vertical" size="middle" style={{ width: '100%' }}>
+      <Space direction="vertical" size="middle" className="sysconf-stack">
         {/* 应用环境信息 */}
-        <Descriptions
-          title="应用环境"
-          column={{ xxl: 3, xl: 3, lg: 3, md: 3, sm: 2, xs: 1 }}
-          bordered
-          size="small"
-          styles={{ label: { width: 120, fontWeight: 'normal' } }}
-          style={{ tableLayout: 'fixed' }}
-        >
-          <Descriptions.Item label="环境">
-            {config?.app_config && renderEnvironmentTag(config.app_config.environment)}
-          </Descriptions.Item>
-          <Descriptions.Item label="调试模式">
-            {config?.app_config ? (
-              config.app_config.debug ? (
-                <Tag color="green" icon={<CheckCircleOutlined />}>开启</Tag>
-              ) : (
-                <Tag color="default" icon={<CloseCircleOutlined />}>关闭</Tag>
-              )
-            ) : '-'}
-          </Descriptions.Item>
-          <Descriptions.Item label="日志级别">
-            <Tag>{config?.app_config?.log_level || '-'}</Tag>
-          </Descriptions.Item>
-        </Descriptions>
+        <div className="sysconf-desc-section">
+          <Descriptions
+            className="sysconf-descriptions"
+            title="应用环境"
+            column={{ xxl: 3, xl: 3, lg: 3, md: 3, sm: 2, xs: 1 }}
+            bordered
+            size="small"
+            styles={{ label: { width: 120, fontWeight: 'normal' } }}
+            style={{ tableLayout: 'fixed' }}
+          >
+            <Descriptions.Item label="环境">
+              {config?.app_config && renderEnvironmentTag(config.app_config.environment)}
+            </Descriptions.Item>
+            <Descriptions.Item label="调试模式">
+              {config?.app_config ? (
+                config.app_config.debug ? (
+                  <Tag color="green" icon={<CheckCircleOutlined />}>开启</Tag>
+                ) : (
+                  <Tag color="default" icon={<CloseCircleOutlined />}>关闭</Tag>
+                )
+              ) : '-'}
+            </Descriptions.Item>
+            <Descriptions.Item label="日志级别">
+              <Tag>{config?.app_config?.log_level || '-'}</Tag>
+            </Descriptions.Item>
+          </Descriptions>
+        </div>
 
         {/* 数据库状态 */}
-        <Descriptions
-          title="数据库状态"
-          column={{ xxl: 3, xl: 3, lg: 3, md: 3, sm: 2, xs: 1 }}
-          bordered
-          size="small"
-          styles={{ label: { width: 120, fontWeight: 'normal' } }}
-          style={{ tableLayout: 'fixed' }}
-        >
-          <Descriptions.Item label="数据库类型">
-            {config?.database_config && renderDatabaseTypeTag(config.database_config.type)}
-          </Descriptions.Item>
-          <Descriptions.Item label="配置状态">
-            {config?.database_config?.configured ? (
-              <Tag color="green" icon={<CheckCircleOutlined />}>已配置</Tag>
-            ) : (
-              <Tag color="red" icon={<CloseCircleOutlined />}>未配置</Tag>
-            )}
-          </Descriptions.Item>
-          <Descriptions.Item label="连接状态">
-            {status?.database.connected ? (
-              <Tag color="green" icon={<CheckCircleOutlined />}>正常</Tag>
-            ) : (
-              <Tag color="red" icon={<CloseCircleOutlined />}>异常</Tag>
-            )}
-          </Descriptions.Item>
-        </Descriptions>
+        <div className="sysconf-desc-section">
+          <Descriptions
+            className="sysconf-descriptions"
+            title="数据库状态"
+            column={{ xxl: 3, xl: 3, lg: 3, md: 3, sm: 2, xs: 1 }}
+            bordered
+            size="small"
+            styles={{ label: { width: 120, fontWeight: 'normal' } }}
+            style={{ tableLayout: 'fixed' }}
+          >
+            <Descriptions.Item label="数据库类型">
+              {config?.database_config && renderDatabaseTypeTag(config.database_config.type)}
+            </Descriptions.Item>
+            <Descriptions.Item label="配置状态">
+              {config?.database_config?.configured ? (
+                <Tag color="green" icon={<CheckCircleOutlined />}>已配置</Tag>
+              ) : (
+                <Tag color="red" icon={<CloseCircleOutlined />}>未配置</Tag>
+              )}
+            </Descriptions.Item>
+            <Descriptions.Item label="连接状态">
+              {status?.database.connected ? (
+                <Tag color="green" icon={<CheckCircleOutlined />}>正常</Tag>
+              ) : (
+                <Tag color="red" icon={<CloseCircleOutlined />}>异常</Tag>
+              )}
+            </Descriptions.Item>
+          </Descriptions>
+        </div>
 
         {/* Git 仓库缓存更新任务 */}
-        <Descriptions
-          title="Git 仓库缓存更新任务"
-          column={{ xxl: 3, xl: 3, lg: 3, md: 3, sm: 2, xs: 1 }}
-          bordered
-          size="small"
-          styles={{ label: { width: 120, fontWeight: 'normal' } }}
-          style={{ tableLayout: 'fixed' }}
-        >
-          <Descriptions.Item label="下次同步时间">
-            {status?.scheduler.tasks?.project_dashboard_cache?.next_sync ? (
-              <Tag color="cyan"><ClockCircleOutlined style={{ marginRight: 4 }} />{new Date(status.scheduler.tasks.project_dashboard_cache.next_sync).toLocaleString()}</Tag>
-            ) : (
-              <Tag color="default">-</Tag>
-            )}
-          </Descriptions.Item>
-          <Descriptions.Item label="倒计时">
-            {cacheCountdown ? (
-              <Tag color="orange"><ClockCircleOutlined style={{ marginRight: 4 }} />{cacheCountdown}</Tag>
-            ) : (
-              <Tag color="default">-</Tag>
-            )}
-          </Descriptions.Item>
-          <Descriptions.Item label="同步间隔">
-            <Tag color="purple">{status?.scheduler.tasks?.project_dashboard_cache?.interval_minutes} 分钟</Tag>
-          </Descriptions.Item>
-          <Descriptions.Item label="任务状态">
-            {status?.scheduler.running && status?.scheduler.tasks?.project_dashboard_cache?.next_sync ? (
-              <Tag color="green" icon={<CheckCircleOutlined />}>正常</Tag>
-            ) : (
-              <Tag color="default">-</Tag>
-            )}
-          </Descriptions.Item>
-        </Descriptions>
+        <div className="sysconf-desc-section">
+          <Descriptions
+            className="sysconf-descriptions"
+            title="Git 仓库缓存更新任务"
+            column={{ xxl: 3, xl: 3, lg: 3, md: 3, sm: 2, xs: 1 }}
+            bordered
+            size="small"
+            styles={{ label: { width: 120, fontWeight: 'normal' } }}
+            style={{ tableLayout: 'fixed' }}
+          >
+            <Descriptions.Item label="下次同步时间">
+              {status?.scheduler.tasks?.project_dashboard_cache?.next_sync ? (
+                <Tag color="cyan"><ClockCircleOutlined style={{ marginRight: 4 }} />{new Date(status.scheduler.tasks.project_dashboard_cache.next_sync).toLocaleString()}</Tag>
+              ) : (
+                <Tag color="default">-</Tag>
+              )}
+            </Descriptions.Item>
+            <Descriptions.Item label="倒计时">
+              {cacheCountdown ? (
+                <Tag color="orange"><ClockCircleOutlined style={{ marginRight: 4 }} />{cacheCountdown}</Tag>
+              ) : (
+                <Tag color="default">-</Tag>
+              )}
+            </Descriptions.Item>
+            <Descriptions.Item label="同步间隔">
+              <Tag color="blue">{status?.scheduler.tasks?.project_dashboard_cache?.interval_minutes} 分钟</Tag>
+            </Descriptions.Item>
+            <Descriptions.Item label="任务状态">
+              {status?.scheduler.running && status?.scheduler.tasks?.project_dashboard_cache?.next_sync ? (
+                <Tag color="green" icon={<CheckCircleOutlined />}>正常</Tag>
+              ) : (
+                <Tag color="default">-</Tag>
+              )}
+            </Descriptions.Item>
+          </Descriptions>
+        </div>
 
         {/* CI 数据同步任务 */}
-        <Descriptions
-          title="CI 数据同步任务"
-          column={{ xxl: 3, xl: 3, lg: 3, md: 3, sm: 2, xs: 1 }}
-          bordered
-          size="small"
-          styles={{ label: { width: 120, fontWeight: 'normal' } }}
-          style={{ tableLayout: 'fixed' }}
-        >
-          <Descriptions.Item label="下次同步时间">
-            {status?.scheduler.tasks?.ci_sync?.next_sync ? (
-              <Tag color="cyan"><ClockCircleOutlined style={{ marginRight: 4 }} />{new Date(status.scheduler.tasks.ci_sync.next_sync).toLocaleString()}</Tag>
-            ) : (
-              <Tag color="default">-</Tag>
-            )}
-          </Descriptions.Item>
-          <Descriptions.Item label="倒计时">
-            {ciCountdown ? (
-              <Tag color="orange"><ClockCircleOutlined style={{ marginRight: 4 }} />{ciCountdown}</Tag>
-            ) : (
-              <Tag color="default">-</Tag>
-            )}
-          </Descriptions.Item>
-          <Descriptions.Item label="同步间隔">
-            <Tag color="blue">{status?.scheduler.tasks?.ci_sync?.interval_minutes || status?.scheduler.sync_interval_minutes} 分钟</Tag>
-          </Descriptions.Item>
-          <Descriptions.Item label="任务状态">
-            {status?.scheduler.running && status?.scheduler.tasks?.ci_sync?.next_sync ? (
-              <Tag color="green" icon={<CheckCircleOutlined />}>正常</Tag>
-            ) : (
-              <Tag color="default">-</Tag>
-            )}
-          </Descriptions.Item>
-        </Descriptions>
+        <div className="sysconf-desc-section">
+          <Descriptions
+            className="sysconf-descriptions"
+            title="CI 数据同步任务"
+            column={{ xxl: 3, xl: 3, lg: 3, md: 3, sm: 2, xs: 1 }}
+            bordered
+            size="small"
+            styles={{ label: { width: 120, fontWeight: 'normal' } }}
+            style={{ tableLayout: 'fixed' }}
+          >
+            <Descriptions.Item label="下次同步时间">
+              {status?.scheduler.tasks?.ci_sync?.next_sync ? (
+                <Tag color="cyan"><ClockCircleOutlined style={{ marginRight: 4 }} />{new Date(status.scheduler.tasks.ci_sync.next_sync).toLocaleString()}</Tag>
+              ) : (
+                <Tag color="default">-</Tag>
+              )}
+            </Descriptions.Item>
+            <Descriptions.Item label="倒计时">
+              {ciCountdown ? (
+                <Tag color="orange"><ClockCircleOutlined style={{ marginRight: 4 }} />{ciCountdown}</Tag>
+              ) : (
+                <Tag color="default">-</Tag>
+              )}
+            </Descriptions.Item>
+            <Descriptions.Item label="同步间隔">
+              <Tag color="blue">{status?.scheduler.tasks?.ci_sync?.interval_minutes || status?.scheduler.sync_interval_minutes} 分钟</Tag>
+            </Descriptions.Item>
+            <Descriptions.Item label="任务状态">
+              {status?.scheduler.running && status?.scheduler.tasks?.ci_sync?.next_sync ? (
+                <Tag color="green" icon={<CheckCircleOutlined />}>正常</Tag>
+              ) : (
+                <Tag color="default">-</Tag>
+              )}
+            </Descriptions.Item>
+          </Descriptions>
+        </div>
 
         {/* 模型报告同步任务 */}
-        <Descriptions
-          title="模型报告同步任务"
-          column={{ xxl: 3, xl: 3, lg: 3, md: 3, sm: 2, xs: 1 }}
-          bordered
-          size="small"
-          styles={{ label: { width: 120, fontWeight: 'normal' } }}
-          style={{ tableLayout: 'fixed' }}
-        >
-          <Descriptions.Item label="下次同步时间">
-            {status?.scheduler.tasks?.model_report_sync?.next_sync ? (
-              <Tag color="cyan"><ClockCircleOutlined style={{ marginRight: 4 }} />{new Date(status.scheduler.tasks.model_report_sync.next_sync).toLocaleString()}</Tag>
-            ) : (
-              <Tag color="default">-</Tag>
-            )}
-          </Descriptions.Item>
-          <Descriptions.Item label="倒计时">
-            {modelCountdown ? (
-              <Tag color="orange"><ClockCircleOutlined style={{ marginRight: 4 }} />{modelCountdown}</Tag>
-            ) : (
-              <Tag color="default">-</Tag>
-            )}
-          </Descriptions.Item>
-          <Descriptions.Item label="同步间隔">
-            <Tag color="blue">{status?.scheduler.tasks?.model_report_sync?.interval_minutes || status?.scheduler.sync_interval_minutes} 分钟</Tag>
-          </Descriptions.Item>
-          <Descriptions.Item label="任务状态">
-            {status?.scheduler.running && status?.scheduler.tasks?.model_report_sync?.next_sync ? (
-              <Tag color="green" icon={<CheckCircleOutlined />}>正常</Tag>
-            ) : (
-              <Tag color="default">-</Tag>
-            )}
-          </Descriptions.Item>
-        </Descriptions>
+        <div className="sysconf-desc-section">
+          <Descriptions
+            className="sysconf-descriptions"
+            title="模型报告同步任务"
+            column={{ xxl: 3, xl: 3, lg: 3, md: 3, sm: 2, xs: 1 }}
+            bordered
+            size="small"
+            styles={{ label: { width: 120, fontWeight: 'normal' } }}
+            style={{ tableLayout: 'fixed' }}
+          >
+            <Descriptions.Item label="下次同步时间">
+              {status?.scheduler.tasks?.model_report_sync?.next_sync ? (
+                <Tag color="cyan"><ClockCircleOutlined style={{ marginRight: 4 }} />{new Date(status.scheduler.tasks.model_report_sync.next_sync).toLocaleString()}</Tag>
+              ) : (
+                <Tag color="default">-</Tag>
+              )}
+            </Descriptions.Item>
+            <Descriptions.Item label="倒计时">
+              {modelCountdown ? (
+                <Tag color="orange"><ClockCircleOutlined style={{ marginRight: 4 }} />{modelCountdown}</Tag>
+              ) : (
+                <Tag color="default">-</Tag>
+              )}
+            </Descriptions.Item>
+            <Descriptions.Item label="同步间隔">
+              <Tag color="blue">{status?.scheduler.tasks?.model_report_sync?.interval_minutes || status?.scheduler.sync_interval_minutes} 分钟</Tag>
+            </Descriptions.Item>
+            <Descriptions.Item label="任务状态">
+              {status?.scheduler.running && status?.scheduler.tasks?.model_report_sync?.next_sync ? (
+                <Tag color="green" icon={<CheckCircleOutlined />}>正常</Tag>
+              ) : (
+                <Tag color="default">-</Tag>
+              )}
+            </Descriptions.Item>
+          </Descriptions>
+        </div>
 
         {/* 项目动态同步任务 */}
-        <Descriptions
-          title="项目动态同步任务"
-          column={{ xxl: 3, xl: 3, lg: 3, md: 3, sm: 2, xs: 1 }}
-          bordered
-          size="small"
-          styles={{ label: { width: 120, fontWeight: 'normal' } }}
-          style={{ tableLayout: 'fixed' }}
-        >
-          <Descriptions.Item label="下次同步时间">
-            {status?.scheduler.tasks?.daily_summary?.next_sync ? (
-              <Tag color="cyan"><ClockCircleOutlined style={{ marginRight: 4 }} />{new Date(status.scheduler.tasks.daily_summary.next_sync).toLocaleString()}</Tag>
-            ) : (
-              <Tag color="default">-</Tag>
-            )}
-          </Descriptions.Item>
-          <Descriptions.Item label="倒计时">
-            {dailySummaryCountdown ? (
-              <Tag color="orange"><ClockCircleOutlined style={{ marginRight: 4 }} />{dailySummaryCountdown}</Tag>
-            ) : (
-              <Tag color="default">-</Tag>
-            )}
-          </Descriptions.Item>
-          <Descriptions.Item label="执行时间">
-            <Tag color="green">
-              每天 {status?.scheduler.tasks?.daily_summary?.cron_hour || 8}:{(status?.scheduler.tasks?.daily_summary?.cron_minute || 0).toString().padStart(2, '0')}
-            </Tag>
-          </Descriptions.Item>
-          <Descriptions.Item label="启用状态">
-            {status?.scheduler.tasks?.daily_summary?.enabled ? (
-              <Tag color="green" icon={<CheckCircleOutlined />}>已启用</Tag>
-            ) : (
-              <Tag color="default" icon={<CloseCircleOutlined />}>已禁用</Tag>
-            )}
-          </Descriptions.Item>
-          <Descriptions.Item label="任务状态" span={2}>
-            {status?.scheduler.running && status?.scheduler.tasks?.daily_summary?.next_sync ? (
-              <Tag color="green" icon={<CheckCircleOutlined />}>正常</Tag>
-            ) : (
-              <Tag color="default">-</Tag>
-            )}
-          </Descriptions.Item>
-        </Descriptions>
+        <div className="sysconf-desc-section">
+          <Descriptions
+            className="sysconf-descriptions"
+            title="项目动态同步任务"
+            column={{ xxl: 3, xl: 3, lg: 3, md: 3, sm: 2, xs: 1 }}
+            bordered
+            size="small"
+            styles={{ label: { width: 120, fontWeight: 'normal' } }}
+            style={{ tableLayout: 'fixed' }}
+          >
+            <Descriptions.Item label="下次同步时间">
+              {status?.scheduler.tasks?.daily_summary?.next_sync ? (
+                <Tag color="cyan"><ClockCircleOutlined style={{ marginRight: 4 }} />{new Date(status.scheduler.tasks.daily_summary.next_sync).toLocaleString()}</Tag>
+              ) : (
+                <Tag color="default">-</Tag>
+              )}
+            </Descriptions.Item>
+            <Descriptions.Item label="倒计时">
+              {dailySummaryCountdown ? (
+                <Tag color="orange"><ClockCircleOutlined style={{ marginRight: 4 }} />{dailySummaryCountdown}</Tag>
+              ) : (
+                <Tag color="default">-</Tag>
+              )}
+            </Descriptions.Item>
+            <Descriptions.Item label="执行时间">
+              <Tag color="green">
+                每天 {status?.scheduler.tasks?.daily_summary?.cron_hour || 8}:{(status?.scheduler.tasks?.daily_summary?.cron_minute || 0).toString().padStart(2, '0')}
+              </Tag>
+            </Descriptions.Item>
+            <Descriptions.Item label="启用状态">
+              {status?.scheduler.tasks?.daily_summary?.enabled ? (
+                <Tag color="green" icon={<CheckCircleOutlined />}>已启用</Tag>
+              ) : (
+                <Tag color="default" icon={<CloseCircleOutlined />}>已禁用</Tag>
+              )}
+            </Descriptions.Item>
+            <Descriptions.Item label="任务状态" span={2}>
+              {status?.scheduler.running && status?.scheduler.tasks?.daily_summary?.next_sync ? (
+                <Tag color="green" icon={<CheckCircleOutlined />}>正常</Tag>
+              ) : (
+                <Tag color="default">-</Tag>
+              )}
+            </Descriptions.Item>
+          </Descriptions>
+        </div>
 
         {/* GitHub 仓库信息 */}
-        <Descriptions
-          title="GitHub 仓库"
-          column={{ xxl: 3, xl: 3, lg: 3, md: 3, sm: 2, xs: 1 }}
-          bordered
-          size="small"
-          styles={{ label: { width: 120, fontWeight: 'normal' } }}
-          style={{ tableLayout: 'fixed' }}
-        >
-          <Descriptions.Item label="仓库">
-            <Tag color="blue">{config?.github_config?.owner || '-'}/{config?.github_config?.repo || '-'}</Tag>
-          </Descriptions.Item>
-          <Descriptions.Item label="Token 状态" span={2}>
-            {config?.github_config?.token_configured ? (
-              <Tag color="green" icon={<CheckCircleOutlined />}>
-                已配置
-              </Tag>
-            ) : (
-              <Tag color="red" icon={<CloseCircleOutlined />}>未配置</Tag>
-            )}
-          </Descriptions.Item>
-        </Descriptions>
+        <div className="sysconf-desc-section">
+          <Descriptions
+            className="sysconf-descriptions"
+            title="GitHub 仓库"
+            column={{ xxl: 3, xl: 3, lg: 3, md: 3, sm: 2, xs: 1 }}
+            bordered
+            size="small"
+            styles={{ label: { width: 120, fontWeight: 'normal' } }}
+            style={{ tableLayout: 'fixed' }}
+          >
+            <Descriptions.Item label="仓库">
+              <Tag color="blue">{config?.github_config?.owner || '-'}/{config?.github_config?.repo || '-'}</Tag>
+            </Descriptions.Item>
+            <Descriptions.Item label="Token 状态" span={2}>
+              {config?.github_config?.token_configured ? (
+                <Tag color="green" icon={<CheckCircleOutlined />}>
+                  已配置
+                </Tag>
+              ) : (
+                <Tag color="red" icon={<CloseCircleOutlined />}>未配置</Tag>
+              )}
+            </Descriptions.Item>
+          </Descriptions>
+        </div>
       </Space>
     </Card>
   )
@@ -925,6 +986,7 @@ function SystemConfig() {
   // 应用配置 Tab 内容（已合并 GitHub 配置）
   const appConfigTabContent = (
     <Card
+      className="sysconf-card"
       title="应用配置"
       loading={configLoading}
       extra={
@@ -935,14 +997,17 @@ function SystemConfig() {
         )
       }
     >
-      <Space direction="vertical" size="middle" style={{ width: '100%' }}>
+      <Space direction="vertical" size="middle" className="sysconf-stack">
         {/* 应用配置 */}
         <div>
-          <Title level={5} style={{ marginBottom: 12 }}>
-            <SettingOutlined style={{ marginRight: 8 }} />
-            应用配置
-          </Title>
+          <div className="sysconf-section-header">
+            <Title level={5} className="sysconf-section-title">
+              <SettingOutlined style={{ marginRight: 8 }} />
+              应用配置
+            </Title>
+          </div>
           <Descriptions
+            className="sysconf-descriptions"
             column={{ xxl: 2, xl: 2, lg: 2, md: 2, sm: 2, xs: 1 }}
             bordered
             size="small"
@@ -963,10 +1028,10 @@ function SystemConfig() {
         </div>
 
         {/* GitHub 配置 */}
-        <Divider />
+        <Divider className="sysconf-divider" />
         <div>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
-            <Title level={5} style={{ margin: 0 }}>
+          <div className="sysconf-section-header">
+            <Title level={5} className="sysconf-section-title">
               <GithubOutlined style={{ marginRight: 8 }} />
               GitHub 配置
             </Title>
@@ -977,6 +1042,7 @@ function SystemConfig() {
             )}
           </div>
           <Descriptions
+            className="sysconf-descriptions"
             column={{ xxl: 2, xl: 2, lg: 2, md: 2, sm: 2, xs: 1 }}
             bordered
             size="small"
@@ -1013,17 +1079,19 @@ function SystemConfig() {
   // 项目动态配置 Tab 渲染函数（用于同步配置 tab）
   const renderDailySummaryTab = () => (
     <Card
+      className="sysconf-card"
       title="项目动态配置"
       loading={dailySummaryConfigLoading}
       extra={
         isSuperAdmin && (
-          <Button size="small" icon={<EditOutlined />} onClick={() => setIsDailySummaryConfigModalOpen(true)}>
+          <Button size="small" icon={<EditOutlined />} onClick={handleOpenDailySummaryConfig}>
             编辑
           </Button>
         )
       }
     >
       <Descriptions
+        className="sysconf-descriptions"
         column={{ xxl: 2, xl: 2, lg: 2, md: 2, sm: 2, xs: 1 }}
         bordered
         size="small"
@@ -1069,15 +1137,25 @@ function SystemConfig() {
   // 提供商配置 Tab 内容（已合并系统提示词）
   const llmProviderConfigTabContent = (
     <Card
+      className="sysconf-card"
       title={
         <span>
           <KeyOutlined style={{ marginRight: 8 }} />
           提供商
         </span>
       }
+      extra={
+        <Button
+          type="primary"
+          icon={<PlusOutlined />}
+          onClick={() => { setIsCreatingLLMProvider(true); llmProviderForm.resetFields(); setIsLLMProviderModalOpen(true) }}
+        >
+          新增提供商
+        </Button>
+      }
       loading={!llmProviders}
     >
-      <Space direction="vertical" size="middle" style={{ width: '100%' }}>
+      <Space direction="vertical" size="middle" className="sysconf-stack">
         {/* 提供商配置 */}
         <div>
           <Alert
@@ -1087,20 +1165,14 @@ function SystemConfig() {
             showIcon
             style={{ marginBottom: 16 }}
           />
-          <Button
-            type="primary"
-            icon={<PlusOutlined />}
-            onClick={() => { setIsCreatingLLMProvider(true); llmProviderForm.resetFields(); setIsLLMProviderModalOpen(true) }}
-            style={{ marginBottom: 16 }}
-          >
-            新增提供商
-          </Button>
 
           <Table
+            className="sysconf-table"
             dataSource={llmProviders || []}
             rowKey="provider"
             size="small"
             pagination={false}
+            scroll={{ x: 'max-content' }}
             columns={[
               {
                 title: '提供商',
@@ -1182,15 +1254,15 @@ function SystemConfig() {
         </div>
 
         {/* 系统提示词配置 */}
-        <Divider />
+        <Divider className="sysconf-divider" />
         <div>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
-            <Title level={5} style={{ margin: 0 }}>
+          <div className="sysconf-section-header">
+            <Title level={5} className="sysconf-section-title">
               <MessageOutlined style={{ marginRight: 8 }} />
               系统提示词
             </Title>
             {isSuperAdmin && (
-              <Button size="small" icon={<MessageOutlined />} onClick={() => setIsSystemPromptModalOpen(true)}>
+              <Button size="small" icon={<MessageOutlined />} onClick={handleOpenSystemPromptModal}>
                 编辑
               </Button>
             )}
@@ -1203,12 +1275,13 @@ function SystemConfig() {
             style={{ marginBottom: 16 }}
           />
           <Collapse
+            className="sysconf-prompt-collapse"
             items={[
               {
                 key: 'ascend',
                 label: <Tag color="purple">vLLM Ascend 项目动态提示词</Tag>,
                 children: (
-                  <div style={{ maxHeight: 200, overflow: 'auto' }}>
+                  <div className="sysconf-prompt-preview">
                     <Text>{systemPromptConfig?.prompts?.ascend || '未配置'}</Text>
                   </div>
                 ),
@@ -1217,7 +1290,7 @@ function SystemConfig() {
                 key: 'vllm',
                 label: <Tag color="cyan">vLLM 项目动态提示词</Tag>,
                 children: (
-                  <div style={{ maxHeight: 200, overflow: 'auto' }}>
+                  <div className="sysconf-prompt-preview">
                     <Text>{systemPromptConfig?.prompts?.vllm || '未配置'}</Text>
                   </div>
                 ),
@@ -1226,15 +1299,15 @@ function SystemConfig() {
           />
         </div>
 
-        <Divider />
+        <Divider className="sysconf-divider" />
         <div>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
-            <Title level={5} style={{ margin: 0 }}>
+          <div className="sysconf-section-header">
+            <Title level={5} className="sysconf-section-title">
               <MessageOutlined style={{ marginRight: 8 }} />
               Commit 分析系统提示词
             </Title>
             {isSuperAdmin && (
-              <Button size="small" icon={<MessageOutlined />} onClick={() => setIsCommitAnalysisPromptModalOpen(true)}>
+              <Button size="small" icon={<MessageOutlined />} onClick={handleOpenCommitAnalysisPromptModal}>
                 编辑
               </Button>
             )}
@@ -1247,12 +1320,13 @@ function SystemConfig() {
             style={{ marginBottom: 16 }}
           />
           <Collapse
+            className="sysconf-prompt-collapse"
             items={[
               {
                 key: 'commit-ascend',
                 label: <Tag color="purple">vLLM Ascend Commit 分析提示词</Tag>,
                 children: (
-                  <div style={{ maxHeight: 200, overflow: 'auto' }}>
+                  <div className="sysconf-prompt-preview">
                     <Text>{commitAnalysisPromptConfig?.prompts?.ascend || '未配置'}</Text>
                   </div>
                 ),
@@ -1261,7 +1335,7 @@ function SystemConfig() {
                 key: 'commit-vllm',
                 label: <Tag color="cyan">vLLM Commit 分析提示词</Tag>,
                 children: (
-                  <div style={{ maxHeight: 200, overflow: 'auto' }}>
+                  <div className="sysconf-prompt-preview">
                     <Text>{commitAnalysisPromptConfig?.prompts?.vllm || '未配置'}</Text>
                   </div>
                 ),
@@ -1270,15 +1344,15 @@ function SystemConfig() {
           />
         </div>
 
-        <Divider />
+        <Divider className="sysconf-divider" />
         <div>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
-            <Title level={5} style={{ margin: 0 }}>
+          <div className="sysconf-section-header">
+            <Title level={5} className="sysconf-section-title">
               <MessageOutlined style={{ marginRight: 8 }} />
               CI 失败分析系统提示词
             </Title>
             {isSuperAdmin && (
-              <Button size="small" icon={<MessageOutlined />} onClick={() => setIsCIFailureAnalysisPromptModalOpen(true)}>
+              <Button size="small" icon={<MessageOutlined />} onClick={handleOpenCIFailureAnalysisPromptModal}>
                 编辑
               </Button>
             )}
@@ -1290,13 +1364,14 @@ function SystemConfig() {
             showIcon
             style={{ marginBottom: 16 }}
           />
-            <Collapse
+          <Collapse
+            className="sysconf-prompt-collapse"
             items={[
               {
                 key: 'ci-failure-ascend',
                 label: <Tag color="orange">CI 失败分析提示词（当前配置）</Tag>,
                 children: (
-                  <div style={{ maxHeight: 200, overflow: 'auto' }}>
+                  <div className="sysconf-prompt-preview">
                     <Text>{ciFailureAnalysisPromptConfig?.prompts?.default || ciFailureAnalysisPromptConfig?.prompts?.ascend || '未配置（使用默认提示词）'}</Text>
                   </div>
                 ),
@@ -1360,8 +1435,9 @@ function SystemConfig() {
   }, [activeTabKey])
 
   const renderSkillsTab = () => (
-    <Space direction="vertical" size="middle" style={{ width: '100%' }}>
+    <Space direction="vertical" size="middle" className="sysconf-stack">
       <Card
+        className="sysconf-card"
         title="已安装的 Skills"
         extra={
           <Button
@@ -1374,10 +1450,12 @@ function SystemConfig() {
         }
       >
         <Table
+          className="sysconf-table"
           dataSource={skillsList}
           loading={skillsLoading}
           rowKey="name"
           pagination={false}
+          scroll={{ x: 'max-content' }}
           columns={[
             {
               title: 'Skill 名称',
@@ -1429,11 +1507,19 @@ function SystemConfig() {
 
       {selectedSkillName && (
         <Card
+          className="sysconf-card"
           title={<Space><CodeOutlined /> Skill 详情: {selectedSkillName}</Space>}
           loading={skillDetailLoading}
         >
           {skillDetail && (
-            <Descriptions column={1} bordered size="small" style={{ marginBottom: 16 }}>
+            <Descriptions
+              className="sysconf-descriptions"
+              column={1}
+              bordered
+              size="small"
+              styles={{ label: { width: 120 } }}
+              style={{ marginBottom: 16 }}
+            >
               <Descriptions.Item label="名称">{skillDetail.name}</Descriptions.Item>
               <Descriptions.Item label="描述">{skillDetail.description}</Descriptions.Item>
               <Descriptions.Item label="关联 Scope">
@@ -1448,17 +1534,7 @@ function SystemConfig() {
           {skillDetail?.content && (
             <div style={{ marginTop: 16 }}>
               <Text strong style={{ marginBottom: 8, display: 'block' }}>Skill 内容（SKILL.md）</Text>
-              <div style={{
-                padding: 16,
-                background: '#fafafa',
-                borderRadius: 8,
-                maxHeight: '500px',
-                overflowY: 'auto',
-                fontSize: 13,
-                fontFamily: 'monospace',
-                whiteSpace: 'pre-wrap',
-                lineHeight: 1.6,
-              }}>
+              <div className="sysconf-skill-content">
                 {skillDetail.content}
               </div>
             </div>
@@ -1526,9 +1602,10 @@ function SystemConfig() {
   // 1. 项目看板 Git 缓存管理
   const renderProjectCacheTab = () => {
     return (
-      <Space direction="vertical" size="middle" style={{ width: '100%' }}>
+      <Space direction="vertical" size="middle" className="sysconf-stack">
         {/* Git 缓存状态 */}
         <Card
+          className="sysconf-card"
           title="Git 缓存状态"
           loading={gitCacheStatusLoading}
           extra={
@@ -1540,9 +1617,10 @@ function SystemConfig() {
           }
         >
           <Row gutter={[16, 16]}>
-            <Col span={12}>
+            <Col xs={24} md={12}>
               <Card
                 type="inner"
+                className="sysconf-repo-card"
                 title={
                   <Space>
                     <Tag color="blue">vLLM Ascend</Tag>
@@ -1557,12 +1635,12 @@ function SystemConfig() {
               >
                 {gitCacheStatus?.repositories?.ascend?.latest_commit ? (
                   <Space direction="vertical" size="small" style={{ width: '100%' }}>
-                    <div>
-                      <Text strong>最新 Commit: </Text>
-                      <Tag color="blue" style={{ fontFamily: 'monospace', fontSize: '12px' }}>
+                    <div className="sysconf-commit-row">
+                      <Text strong className="sysconf-commit-label">最新 Commit: </Text>
+                      <Tag color="blue" style={{ fontFamily: 'monospace', fontSize: '12px', marginInlineEnd: 0 }}>
                         {gitCacheStatus.repositories.ascend.latest_commit.sha.substring(0, 7)}
                       </Tag>
-                      <Text ellipsis style={{ maxWidth: 200 }}>{gitCacheStatus.repositories.ascend.latest_commit.subject}</Text>
+                      <Text ellipsis className="sysconf-commit-subject">{gitCacheStatus.repositories.ascend.latest_commit.subject}</Text>
                     </div>
                     <div>
                       <Text type="secondary" style={{ fontSize: 12 }}>
@@ -1575,9 +1653,10 @@ function SystemConfig() {
                 )}
               </Card>
             </Col>
-            <Col span={12}>
+            <Col xs={24} md={12}>
               <Card
                 type="inner"
+                className="sysconf-repo-card"
                 title={
                   <Space>
                     <Tag color="purple">vLLM</Tag>
@@ -1592,12 +1671,12 @@ function SystemConfig() {
               >
                 {gitCacheStatus?.repositories?.vllm?.latest_commit ? (
                   <Space direction="vertical" size="small" style={{ width: '100%' }}>
-                    <div>
-                      <Text strong>最新 Commit: </Text>
-                      <Tag color="purple" style={{ fontFamily: 'monospace', fontSize: '12px' }}>
+                    <div className="sysconf-commit-row">
+                      <Text strong className="sysconf-commit-label">最新 Commit: </Text>
+                      <Tag color="purple" style={{ fontFamily: 'monospace', fontSize: '12px', marginInlineEnd: 0 }}>
                         {gitCacheStatus.repositories.vllm.latest_commit.sha.substring(0, 7)}
                       </Tag>
-                      <Text ellipsis style={{ maxWidth: 200 }}>{gitCacheStatus.repositories.vllm.latest_commit.subject}</Text>
+                      <Text ellipsis className="sysconf-commit-subject">{gitCacheStatus.repositories.vllm.latest_commit.subject}</Text>
                     </div>
                     <div>
                       <Text type="secondary" style={{ fontSize: 12 }}>
@@ -1614,36 +1693,38 @@ function SystemConfig() {
         </Card>
 
         {/* 操作按钮 */}
-        <Card title="缓存操作">
-          <Space wrap>
-            <Button
-              icon={<SyncOutlined spin={isCacheUpdating} />}
-              onClick={() => handleSyncGitCache('all')}
-              loading={isCacheUpdating}
-            >
-              同步所有仓库
-            </Button>
-            <Button
-              icon={<SyncOutlined spin={isCacheUpdating} />}
-              onClick={() => handleSyncGitCache('ascend')}
-              loading={isCacheUpdating}
-            >
-              同步 ascend 仓库
-            </Button>
-            <Button
-              icon={<SyncOutlined spin={isCacheUpdating} />}
-              onClick={() => handleSyncGitCache('vllm')}
-              loading={isCacheUpdating}
-            >
-              同步 vllm 仓库
-            </Button>
+        <Card className="sysconf-card" title="缓存操作">
+          <div className="sysconf-action-bar">
+            <Space wrap>
+              <Button
+                icon={<SyncOutlined spin={isCacheUpdating} />}
+                onClick={() => handleSyncGitCache('all')}
+                loading={isCacheUpdating}
+              >
+                同步所有仓库
+              </Button>
+              <Button
+                icon={<SyncOutlined spin={isCacheUpdating} />}
+                onClick={() => handleSyncGitCache('ascend')}
+                loading={isCacheUpdating}
+              >
+                同步 ascend 仓库
+              </Button>
+              <Button
+                icon={<SyncOutlined spin={isCacheUpdating} />}
+                onClick={() => handleSyncGitCache('vllm')}
+                loading={isCacheUpdating}
+              >
+                同步 vllm 仓库
+              </Button>
+              <Button icon={<ExperimentOutlined />} onClick={handleFixCache} loading={isCacheUpdating}>
+                修复缓存
+              </Button>
+            </Space>
             <Button danger icon={<SyncOutlined />} onClick={handleRebuildCache} loading={isCacheUpdating}>
               重建缓存
             </Button>
-            <Button icon={<ExperimentOutlined />} onClick={handleFixCache} loading={isCacheUpdating}>
-              修复缓存
-            </Button>
-          </Space>
+          </div>
         </Card>
       </Space>
     )
@@ -1673,9 +1754,10 @@ function SystemConfig() {
     }
 
     return (
-      <Space direction="vertical" size="middle" style={{ width: '100%' }}>
+      <Space direction="vertical" size="middle" className="sysconf-stack">
         {/* CI 同步配置卡片 */}
         <Card
+          className="sysconf-card"
           title="CI 同步配置"
           loading={ciSyncConfigLoading}
           extra={
@@ -1693,7 +1775,13 @@ function SystemConfig() {
             </Space>
           }
         >
-          <Descriptions column={2} bordered>
+          <Descriptions
+            className="sysconf-descriptions"
+            column={{ xs: 1, sm: 2 }}
+            bordered
+            size="small"
+            styles={{ label: { width: 170 } }}
+          >
             <Descriptions.Item label="同步间隔">
               {ciSyncConfig?.sync_config.ci_sync_config.sync_interval_minutes} 分钟
             </Descriptions.Item>
@@ -1822,24 +1910,33 @@ function SystemConfig() {
             >
               编辑
             </Button>
-            <Button
-              type="link"
-              size="small"
-              danger
-              icon={<CloseCircleOutlined />}
-              onClick={() => deleteModelSyncMutation.mutate(record.id)}
+            <Popconfirm
+              title="确定删除该模型同步配置？"
+              okText="删除"
+              cancelText="取消"
+              okButtonProps={{ danger: true }}
+              onConfirm={() => deleteModelSyncMutation.mutate(record.id)}
             >
-              删除
-            </Button>
+              <Button
+                type="link"
+                size="small"
+                danger
+                icon={<CloseCircleOutlined />}
+                loading={deleteModelSyncMutation.isPending && deleteModelSyncMutation.variables === record.id}
+              >
+                删除
+              </Button>
+            </Popconfirm>
           </Space>
         ),
       },
     ]
 
     return (
-      <Space direction="vertical" size="middle" style={{ width: '100%' }}>
+      <Space direction="vertical" size="middle" className="sysconf-stack">
         {/* 全局同步配置 */}
         <Card
+          className="sysconf-card"
           title="全局同步配置"
           extra={
             isSuperAdmin && (
@@ -1849,7 +1946,13 @@ function SystemConfig() {
             )
           }
         >
-          <Descriptions column={2} bordered>
+          <Descriptions
+            className="sysconf-descriptions"
+            column={{ xs: 1, sm: 2 }}
+            bordered
+            size="small"
+            styles={{ label: { width: 140 } }}
+          >
             <Descriptions.Item label="同步间隔">
               {globalModelSyncConfig?.sync_interval_minutes || 60} 分钟
             </Descriptions.Item>
@@ -1861,6 +1964,7 @@ function SystemConfig() {
 
         {/* 模型同步配置列表 */}
         <Card
+          className="sysconf-card"
           title="模型同步配置列表"
           extra={
             isSuperAdmin && (
@@ -1871,6 +1975,7 @@ function SystemConfig() {
           }
         >
           <Table
+            className="sysconf-table"
             columns={modelSyncColumns}
             dataSource={modelSyncConfigs}
             loading={modelSyncConfigsLoading}
@@ -1884,14 +1989,18 @@ function SystemConfig() {
   }
 
   return (
-    <div className="stripe-page-container">
+    <div className="stripe-page-container sysconf-page">
       {/* 页面标题 */}
-      <div style={{ marginBottom: 24 }}>
-        <Title level={3} style={{ margin: 0, display: 'inline-block', marginRight: 16 }}>
-          <SettingOutlined style={{ marginRight: 8 }} />
-          系统配置
-        </Title>
-        <Text type="secondary">管理系统核心配置和同步设置</Text>
+      <div className="sysconf-page-header">
+        <div className="sysconf-page-heading-row">
+          <span className="sysconf-page-icon" aria-hidden="true">
+            <SettingOutlined />
+          </span>
+          <div className="sysconf-page-heading">
+            <Title level={3} className="sysconf-page-title">系统配置</Title>
+            <Text type="secondary" className="sysconf-page-subtitle">管理系统核心配置和同步设置</Text>
+          </div>
+        </div>
       </div>
 
       {/* 系统状态警告 */}
@@ -1901,7 +2010,7 @@ function SystemConfig() {
           description="请检查后端服务状态，数据同步将不会自动执行"
           type="warning"
           showIcon
-          style={{ marginBottom: 24 }}
+          className="sysconf-status-alert"
         />
       )}
 
@@ -1916,6 +2025,7 @@ function SystemConfig() {
               ...tab,
               children: (
                 <Tabs
+                  className="sysconf-sub-tabs"
                   activeKey={syncActiveTab}
                   onChange={setSyncActiveTab}
                   items={[
@@ -2007,7 +2117,7 @@ function SystemConfig() {
             <Switch checkedChildren="开启" unCheckedChildren="关闭" />
           </Form.Item>
 
-          <Form.Item style={{ marginBottom: 0, marginTop: 24 }}>
+          <Form.Item className="sysconf-modal-footer">
             <Space style={{ width: '100%', justifyContent: 'flex-end' }}>
               <Button onClick={() => {
                 setIsAppConfigModalOpen(false)
@@ -2064,7 +2174,7 @@ function SystemConfig() {
               <Input.Password placeholder={config?.github_config?.token_configured ? '请输入新的 GitHub Token（留空保持不变）' : '请输入 GitHub Token'} />
             </Form.Item>
 
-            <Form.Item style={{ marginBottom: 0, marginTop: 24 }}>
+            <Form.Item className="sysconf-modal-footer">
               <Space style={{ width: '100%', justifyContent: 'space-between' }}>
                 <Space>
                   {config?.github_config?.token_configured && (
@@ -2108,6 +2218,8 @@ function SystemConfig() {
         onOk={() => {
           dailySummaryConfigForm.submit()
         }}
+        confirmLoading={updateDailySummaryMutation.isPending}
+        destroyOnHidden
         width={700}
       >
         <Form
@@ -2119,7 +2231,7 @@ function SystemConfig() {
               cron_hour: values.cron_hour,
               cron_minute: values.cron_minute,
               timezone: values.timezone,
-              projects: values.projects,
+              projects: values.projects ?? dailySummaryConfig?.projects ?? [],
             }, {
               onSuccess: () => {
                 message.success('配置已更新')
@@ -2130,13 +2242,6 @@ function SystemConfig() {
               },
             })
           }}
-          initialValues={{
-            enabled: dailySummaryConfig?.enabled ?? true,
-            cron_hour: dailySummaryConfig?.cron_hour ?? 8,
-            cron_minute: dailySummaryConfig?.cron_minute ?? 0,
-            timezone: dailySummaryConfig?.timezone ?? 'Asia/Shanghai',
-            projects: dailySummaryConfig?.projects ?? [],
-          }}
         >
           <Form.Item
             name="enabled"
@@ -2146,21 +2251,26 @@ function SystemConfig() {
             <Switch checkedChildren="启用" unCheckedChildren="禁用" />
           </Form.Item>
 
-          <Form.Item
-            name="cron_hour"
-            label="执行时间（时）"
-            rules={[{ required: true, message: '请输入执行时间' }]}
-          >
-            <InputNumber min={0} max={23} style={{ width: '100%' }} />
-          </Form.Item>
-
-          <Form.Item
-            name="cron_minute"
-            label="执行时间（分）"
-            rules={[{ required: true, message: '请输入执行时间' }]}
-          >
-            <InputNumber min={0} max={59} style={{ width: '100%' }} />
-          </Form.Item>
+          <Row gutter={[16, 0]}>
+            <Col xs={24} sm={12}>
+              <Form.Item
+                name="cron_hour"
+                label="执行时间（时）"
+                rules={[{ required: true, message: '请输入执行时间' }]}
+              >
+                <InputNumber min={0} max={23} style={{ width: '100%' }} />
+              </Form.Item>
+            </Col>
+            <Col xs={24} sm={12}>
+              <Form.Item
+                name="cron_minute"
+                label="执行时间（分）"
+                rules={[{ required: true, message: '请输入执行时间' }]}
+              >
+                <InputNumber min={0} max={59} style={{ width: '100%' }} />
+              </Form.Item>
+            </Col>
+          </Row>
 
           <Form.Item
             name="timezone"
@@ -2279,7 +2389,7 @@ function SystemConfig() {
                 <Space direction="vertical" size={0}>
                   <span>留空表示不修改，输入新的 API Key 将覆盖原有配置。</span>
                   {llmProviders?.find((p) => p.provider === selectedLLMProvider)?.api_key_configured && (
-                    <span style={{ color: '#52c41a', fontWeight: 500 }}>
+                    <span style={{ color: 'var(--status-success)', fontWeight: 500 }}>
                       已配置
                     </span>
                   )}
@@ -2307,7 +2417,7 @@ function SystemConfig() {
               <Input placeholder="例如：http://localhost:4000/v1 或 https://api.openai.com/v1" />
             </Form.Item>
 
-            <Form.Item style={{ marginBottom: 0, marginTop: 24 }}>
+            <Form.Item className="sysconf-modal-footer">
               <Space style={{ width: '100%', justifyContent: 'flex-end' }}>
                 <Button onClick={() => {
                   setIsLLMProviderModalOpen(false)
@@ -2333,6 +2443,8 @@ function SystemConfig() {
           setIsSystemPromptModalOpen(false)
           systemPromptForm.resetFields()
         }}
+        confirmLoading={updateSystemPromptMutation.isPending}
+        destroyOnHidden
         footer={null}
         width={800}
       >
@@ -2363,10 +2475,6 @@ function SystemConfig() {
               },
             })
           }}
-          initialValues={{
-            ascend: systemPromptConfig?.prompts?.ascend || '',
-            vllm: systemPromptConfig?.prompts?.vllm || '',
-          }}
         >
           <Form.Item
             name="ascend"
@@ -2388,7 +2496,7 @@ function SystemConfig() {
             />
           </Form.Item>
 
-          <Form.Item style={{ marginBottom: 0, marginTop: 24 }}>
+          <Form.Item className="sysconf-modal-footer">
             <Space style={{ width: '100%', justifyContent: 'flex-end' }}>
               <Button onClick={() => {
                 setIsSystemPromptModalOpen(false)
@@ -2412,6 +2520,8 @@ function SystemConfig() {
           setIsCommitAnalysisPromptModalOpen(false)
           commitAnalysisPromptForm.resetFields()
         }}
+        confirmLoading={updateSystemPromptMutation.isPending}
+        destroyOnHidden
         footer={null}
         width={800}
       >
@@ -2442,10 +2552,6 @@ function SystemConfig() {
               },
             })
           }}
-          initialValues={{
-            ascend: commitAnalysisPromptConfig?.prompts?.ascend || '',
-            vllm: commitAnalysisPromptConfig?.prompts?.vllm || '',
-          }}
         >
           <Form.Item
             name="ascend"
@@ -2467,7 +2573,7 @@ function SystemConfig() {
             />
           </Form.Item>
 
-          <Form.Item style={{ marginBottom: 0, marginTop: 24 }}>
+          <Form.Item className="sysconf-modal-footer">
             <Space style={{ width: '100%', justifyContent: 'flex-end' }}>
               <Button onClick={() => {
                 setIsCommitAnalysisPromptModalOpen(false)
@@ -2491,6 +2597,8 @@ function SystemConfig() {
           setIsCIFailureAnalysisPromptModalOpen(false)
           ciFailureAnalysisPromptForm.resetFields()
         }}
+        confirmLoading={updateSystemPromptMutation.isPending}
+        destroyOnHidden
         footer={null}
         width={800}
       >
@@ -2520,9 +2628,6 @@ function SystemConfig() {
               },
             })
           }}
-          initialValues={{
-            default: ciFailureAnalysisPromptConfig?.prompts?.default || '',
-          }}
         >
           <Form.Item
             name="default"
@@ -2534,7 +2639,7 @@ function SystemConfig() {
             />
           </Form.Item>
 
-          <Form.Item style={{ marginBottom: 0, marginTop: 24 }}>
+          <Form.Item className="sysconf-modal-footer">
             <Space style={{ width: '100%', justifyContent: 'flex-end' }}>
               <Button onClick={() => {
                 setIsCIFailureAnalysisPromptModalOpen(false)
@@ -2592,7 +2697,7 @@ function SystemConfig() {
             <InputNumber min={1440} max={1440} disabled style={{ width: '100%' }} />
           </Form.Item>
 
-          <Form.Item style={{ marginBottom: 0, marginTop: 24 }}>
+          <Form.Item className="sysconf-modal-footer">
             <Space style={{ width: '100%', justifyContent: 'flex-end' }}>
               <Button onClick={() => {
                 setIsCacheDirModalOpen(false)
@@ -2624,29 +2729,44 @@ function SystemConfig() {
           layout="vertical"
           onFinish={handleUpdateCISyncConfig}
         >
-          <Form.Item
-            name="ci_sync_interval_minutes"
-            label="同步间隔（分钟）"
-            rules={[{ required: true, message: '请输入同步间隔' }]}
-          >
-            <InputNumber min={1} max={1440} style={{ width: '100%' }} />
-          </Form.Item>
-
-          <Form.Item
-            name="ci_sync_days_back"
-            label="同步天数范围"
-            rules={[{ required: true, message: '请输入同步天数' }]}
-          >
-            <InputNumber min={1} max={30} style={{ width: '100%' }} />
-          </Form.Item>
-
-          <Form.Item
-            name="ci_sync_max_runs_per_workflow"
-            label="每个 Workflow 最多采集记录数"
-            rules={[{ required: true, message: '请输入最大记录数' }]}
-          >
-            <InputNumber min={10} max={1000} style={{ width: '100%' }} />
-          </Form.Item>
+          <Row gutter={[16, 0]}>
+            <Col xs={24} sm={12}>
+              <Form.Item
+                name="ci_sync_interval_minutes"
+                label="同步间隔（分钟）"
+                rules={[{ required: true, message: '请输入同步间隔' }]}
+              >
+                <InputNumber min={1} max={1440} style={{ width: '100%' }} />
+              </Form.Item>
+            </Col>
+            <Col xs={24} sm={12}>
+              <Form.Item
+                name="ci_sync_days_back"
+                label="同步天数范围"
+                rules={[{ required: true, message: '请输入同步天数' }]}
+              >
+                <InputNumber min={1} max={30} style={{ width: '100%' }} />
+              </Form.Item>
+            </Col>
+            <Col xs={24} sm={12}>
+              <Form.Item
+                name="ci_sync_max_runs_per_workflow"
+                label="每个 Workflow 最多采集记录数"
+                rules={[{ required: true, message: '请输入最大记录数' }]}
+              >
+                <InputNumber min={10} max={1000} style={{ width: '100%' }} />
+              </Form.Item>
+            </Col>
+            <Col xs={24} sm={12}>
+              <Form.Item
+                name="data_retention_days"
+                label="数据保留天数"
+                rules={[{ required: true, message: '请输入保留天数' }]}
+              >
+                <InputNumber min={7} max={365} style={{ width: '100%' }} />
+              </Form.Item>
+            </Col>
+          </Row>
 
           <Form.Item
             name="ci_sync_force_full_refresh"
@@ -2665,15 +2785,7 @@ function SystemConfig() {
             <Switch checkedChildren="开启" unCheckedChildren="关闭" />
           </Form.Item>
 
-          <Form.Item
-            name="data_retention_days"
-            label="数据保留天数"
-            rules={[{ required: true, message: '请输入保留天数' }]}
-          >
-            <InputNumber min={7} max={365} style={{ width: '100%' }} />
-          </Form.Item>
-
-          <Form.Item style={{ marginBottom: 0, marginTop: 24 }}>
+          <Form.Item className="sysconf-modal-footer">
             <Space style={{ width: '100%', justifyContent: 'flex-end' }}>
               <Button onClick={() => {
                 setIsSyncConfigModalOpen(false)
@@ -2706,21 +2818,26 @@ function SystemConfig() {
           layout="vertical"
           onFinish={handleTriggerCISync}
         >
-          <Form.Item
-            name="days_back"
-            label="采集天数范围"
-            rules={[{ required: true, message: '请输入天数' }]}
-          >
-            <InputNumber min={1} max={30} style={{ width: '100%' }} />
-          </Form.Item>
-
-          <Form.Item
-            name="max_runs_per_workflow"
-            label="每个 Workflow 最多采集记录数"
-            rules={[{ required: true, message: '请输入最大记录数' }]}
-          >
-            <InputNumber min={10} max={1000} style={{ width: '100%' }} />
-          </Form.Item>
+          <Row gutter={[16, 0]}>
+            <Col xs={24} sm={12}>
+              <Form.Item
+                name="days_back"
+                label="采集天数范围"
+                rules={[{ required: true, message: '请输入天数' }]}
+              >
+                <InputNumber min={1} max={30} style={{ width: '100%' }} />
+              </Form.Item>
+            </Col>
+            <Col xs={24} sm={12}>
+              <Form.Item
+                name="max_runs_per_workflow"
+                label="每个 Workflow 最多采集记录数"
+                rules={[{ required: true, message: '请输入最大记录数' }]}
+              >
+                <InputNumber min={10} max={1000} style={{ width: '100%' }} />
+              </Form.Item>
+            </Col>
+          </Row>
 
           <Form.Item
             name="force_full_refresh"
@@ -2746,7 +2863,7 @@ function SystemConfig() {
             />
           )}
 
-          <Form.Item style={{ marginBottom: 0, marginTop: 24 }}>
+          <Form.Item className="sysconf-modal-footer">
             <Space style={{ width: '100%', justifyContent: 'flex-end' }}>
               <Button onClick={() => {
                 setIsSyncModalOpen(false)
@@ -2780,30 +2897,45 @@ function SystemConfig() {
           layout="vertical"
           onFinish={handleModelSyncFinish}
         >
-          <Form.Item
-            name="workflow_name"
-            label="Workflow 名称"
-            rules={[{ required: true, message: '请输入 Workflow 名称' }]}
-          >
-            <Input placeholder="例如：Model-Report-Sync" />
-          </Form.Item>
-
-          <Form.Item
-            name="workflow_file"
-            label="Workflow 文件"
-            rules={[{ required: true, message: '请输入 Workflow 文件' }]}
-            tooltip="GitHub workflow 文件路径"
-          >
-            <Input placeholder="例如：sync_model_report.yaml" />
-          </Form.Item>
-
-          <Form.Item
-            name="artifacts_pattern"
-            label="Artifacts 匹配模式"
-            rules={[{ required: true, message: '请输入 Artifacts 模式' }]}
-          >
-            <Input placeholder="例如：model-report-*" />
-          </Form.Item>
+          <Row gutter={[16, 0]}>
+            <Col xs={24} sm={12}>
+              <Form.Item
+                name="workflow_name"
+                label="Workflow 名称"
+                rules={[{ required: true, message: '请输入 Workflow 名称' }]}
+              >
+                <Input placeholder="例如：Model-Report-Sync" />
+              </Form.Item>
+            </Col>
+            <Col xs={24} sm={12}>
+              <Form.Item
+                name="branch"
+                label="分支"
+                rules={[{ required: true, message: '请输入分支名称' }]}
+              >
+                <Input placeholder="main" />
+              </Form.Item>
+            </Col>
+            <Col xs={24} sm={12}>
+              <Form.Item
+                name="workflow_file"
+                label="Workflow 文件"
+                rules={[{ required: true, message: '请输入 Workflow 文件' }]}
+                tooltip="GitHub workflow 文件路径"
+              >
+                <Input placeholder="例如：sync_model_report.yaml" />
+              </Form.Item>
+            </Col>
+            <Col xs={24} sm={12}>
+              <Form.Item
+                name="artifacts_pattern"
+                label="Artifacts 匹配模式"
+                rules={[{ required: true, message: '请输入 Artifacts 模式' }]}
+              >
+                <Input placeholder="例如：model-report-*" />
+              </Form.Item>
+            </Col>
+          </Row>
 
           <Form.Item
             name="file_patterns"
@@ -2817,14 +2949,6 @@ function SystemConfig() {
           </Form.Item>
 
           <Form.Item
-            name="branch"
-            label="分支"
-            rules={[{ required: true, message: '请输入分支名称' }]}
-          >
-            <Input placeholder="main" />
-          </Form.Item>
-
-          <Form.Item
             name="enabled"
             label="启用状态"
             initialValue={true}
@@ -2833,7 +2957,7 @@ function SystemConfig() {
             <Switch checkedChildren="启用" unCheckedChildren="禁用" />
           </Form.Item>
 
-          <Form.Item style={{ marginBottom: 0, marginTop: 24 }}>
+          <Form.Item className="sysconf-modal-footer">
             <Space style={{ width: '100%', justifyContent: 'flex-end' }}>
               <Button onClick={() => {
                 setIsModelSyncModalVisible(false)
@@ -2870,23 +2994,28 @@ function SystemConfig() {
           layout="vertical"
           onFinish={handleUpdateGlobalModelSyncConfig}
         >
-          <Form.Item
-            name="model_sync_interval_minutes"
-            label="同步间隔（分钟）"
-            rules={[{ required: true, message: '请输入同步间隔' }]}
-          >
-            <InputNumber min={1} max={1440} style={{ width: '100%' }} />
-          </Form.Item>
+          <Row gutter={[16, 0]}>
+            <Col xs={24} sm={12}>
+              <Form.Item
+                name="model_sync_interval_minutes"
+                label="同步间隔（分钟）"
+                rules={[{ required: true, message: '请输入同步间隔' }]}
+              >
+                <InputNumber min={1} max={1440} style={{ width: '100%' }} />
+              </Form.Item>
+            </Col>
+            <Col xs={24} sm={12}>
+              <Form.Item
+                name="model_sync_days_back"
+                label="同步天数范围"
+                rules={[{ required: true, message: '请输入同步天数' }]}
+              >
+                <InputNumber min={1} max={30} style={{ width: '100%' }} />
+              </Form.Item>
+            </Col>
+          </Row>
 
-          <Form.Item
-            name="model_sync_days_back"
-            label="同步天数范围"
-            rules={[{ required: true, message: '请输入同步天数' }]}
-          >
-            <InputNumber min={1} max={30} style={{ width: '100%' }} />
-          </Form.Item>
-
-          <Form.Item style={{ marginBottom: 0, marginTop: 24 }}>
+          <Form.Item className="sysconf-modal-footer">
             <Space style={{ width: '100%', justifyContent: 'flex-end' }}>
               <Button onClick={() => {
                 setIsGlobalModelSyncConfigModalOpen(false)

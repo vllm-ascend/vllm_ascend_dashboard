@@ -4,7 +4,7 @@ import { RefreshButton, RefreshLayout } from './DailyTableRefreshLayout'
 
 type PaginationConfig = Exclude<TableProps['pagination'], undefined>
 
-export function dailyTableRefresh(refresh: () => unknown, refreshing: boolean, pagination: PaginationConfig) {
+export function dailyTableRefresh(refresh: () => unknown, refreshing: boolean, pagination: PaginationConfig, stale = false) {
   return {
     options: false as const,
     pagination: pagination === false ? false as const : {
@@ -15,7 +15,7 @@ export function dailyTableRefresh(refresh: () => unknown, refreshing: boolean, p
       </span>,
     },
     tableViewRender: (_props: unknown, table: ReactElement) => (
-      <RefreshLayout table={table} refresh={refresh} refreshing={refreshing} />
+      <RefreshLayout table={table} refresh={refresh} refreshing={refreshing} stale={stale} />
     ),
   }
 }

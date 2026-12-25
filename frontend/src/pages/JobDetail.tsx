@@ -1,6 +1,6 @@
 import { errorText, responseErrorText } from '../utils/requestError'
-import { useParams, useNavigate } from 'react-router-dom'
-import { Card, Button, Space, Typography, Tag, Descriptions, Timeline, Empty, Alert, message, Spin } from 'antd'
+import { useParams, useNavigate, useLocation } from 'react-router-dom'
+import { Card, Button, Space, Typography, Tag, Descriptions, Timeline, Empty, Alert, Tooltip, message, Spin } from 'antd'
 import {
   ArrowLeftOutlined,
   CheckCircleOutlined,
@@ -24,6 +24,18 @@ import { renderStatusTag, renderConclusionTag, formatDuration, renderHardwareTag
 
 const { Title, Text } = Typography
 
+const HEX_TO_PRESET_TAG: Record<string, string> = {
+  '#15be53': 'success',
+  '#52c41a': 'success',
+  '#1890ff': 'processing',
+  '#ff4d4f': 'error',
+  '#faad14': 'warning',
+  '#64748b': 'default',
+  '#64748d': 'default',
+  '#8c8c8c': 'default',
+}
+const toPresetTagColor = (color: string) => HEX_TO_PRESET_TAG[color.toLowerCase()] ?? color
+
 const renderStepStatus = (status: string, conclusion: string | null) => {
   if (status === 'completed') {
     if (conclusion === 'success') {
@@ -45,7 +57,14 @@ const renderStepStatus = (status: string, conclusion: string | null) => {
 function JobDetail() {
   const { jobId } = useParams<{ jobId: string }>()
   const navigate = useNavigate()
-  const jobIdNum = jobId ? parseInt(jobId) : null
+  const location = useLocation()
+  const trimmedJobId = jobId?.trim() ?? ''
+  const parsedJobId = /^\d+$/.test(trimmedJobId) ? Number(trimmedJobId) : Number.NaN
+  const jobIdNum = Number.isSafeInteger(parsedJobId) && parsedJobId > 0 ? parsedJobId : null
+  const requestedReturn = (location.state as { returnTo?: unknown } | null)?.returnTo
+  const returnTo = typeof requestedReturn === 'string' && requestedReturn.startsWith('/')
+    ? requestedReturn
+    : null
 
   const { data: job, isLoading, refetch } = useJobDetail(jobIdNum)
   const { data: jobOwners } = useJobOwners()
@@ -89,29 +108,30 @@ function JobDetail() {
   }
 
   const handleAnalyze = () => {
-    if (!jobIdNum) return
+    if (!isAdmin || !jobIdNum) return
     analyzeMutation.mutate({ jobId: jobIdNum, force: true })
   }
 
   const handleReAnalyze = () => {
-    if (!jobIdNum) return
+    if (!isAdmin || !jobIdNum) return
     analyzeMutation.mutate({ jobId: jobIdNum, force: true })
   }
 
   const isFailed = job?.conclusion === 'failure' || job?.conclusion === 'cancelled'
 
   const statusInfo = analysis
-    ? ANALYSIS_STATUS_MAP[analysis.analysis_status] || { color: '#64748d', label: analysis.analysis_status }
+    ? ANALYSIS_STATUS_MAP[analysis.analysis_status] || { color: 'default', label: analysis.analysis_status }
     : null
 
   const categoryInfo = analysis?.problem_category
-    ? PROBLEM_CATEGORY_MAP[analysis.problem_category] || { color: '#64748d', label: analysis.problem_category }
+    ? PROBLEM_CATEGORY_MAP[analysis.problem_category] || { color: 'default', label: analysis.problem_category }
     : null
 
   if (isLoading) {
     return (
-      <div style={{ padding: 24, textAlign: 'center' }}>
-        <Empty description="加载中..." />
+      <div style={{ padding: '48px 0', textAlign: 'center' }}>
+        <Spin size="large" />
+        <div style={{ marginTop: 12, color: 'var(--text-tertiary)' }}>加载中...</div>
       </div>
     )
   }
@@ -125,8 +145,8 @@ function JobDetail() {
           type="error"
           showIcon
         />
-        <Button style={{ marginTop: 16 }} onClick={() => navigate('/ci')}>
-          返回 CI 看板
+        <Button style={{ marginTop: 16 }} onClick={() => navigate(returnTo ?? '/ci/workflow-status')}>
+          {returnTo ? '返回' : '返回 Workflow 状态'}
         </Button>
       </div>
     )
@@ -135,8 +155,8 @@ function JobDetail() {
   return (
     <div className="stripe-page-container">
       <Space style={{ marginBottom: 16 }}>
-        <Button icon={<ArrowLeftOutlined />} onClick={() => navigate(`/ci/runs/${job.run_id}`)}>
-          返回 Workflow 详情
+        <Button icon={<ArrowLeftOutlined />} onClick={() => navigate(returnTo ?? `/ci/runs/${job.run_id}`)}>
+          {returnTo ? '返回' : '返回 Workflow 详情'}
         </Button>
         {job.github_job_url && (
           <Button
@@ -221,8 +241,8 @@ function JobDetail() {
             <Space>
               <FileSearchOutlined />
               <span>失败智能诊断</span>
-              {statusInfo && <Tag color={statusInfo.color}>{statusInfo.label}</Tag>}
-              {categoryInfo && <Tag color={categoryInfo.color}>{categoryInfo.label}</Tag>
+              {statusInfo && <Tag color={toPresetTagColor(statusInfo.color)}>{statusInfo.label}</Tag>}
+              {categoryInfo && <Tag color={toPresetTagColor(categoryInfo.color)}>{categoryInfo.label}</Tag>
               }
             </Space>
           }
@@ -244,9 +264,9 @@ function JobDetail() {
           }
         >
           {analyzeMutation.isPending && (
-            <div style={{ textAlign: 'center', padding: '40px 20px' }}>
+            <div style={{ textAlign: 'center', padding: '48px 0' }}>
               <Spin size="large" />
-              <div style={{ marginTop: 16, color: '#8c8c8c' }}>
+              <div style={{ marginTop: 16, color: 'var(--text-tertiary)' }}>
                 <p>AI 正在分析失败原因，请耐心等待...</p>
               </div>
             </div>
@@ -256,6 +276,7 @@ function JobDetail() {
             <Empty
               description={isAdmin ? "该失败 Job 尚未进行智能诊断分析" : "暂无分析结果（仅管理员可触发分析）"}
               image={Empty.PRESENTED_IMAGE_SIMPLE}
+              style={{ padding: '48px 0', margin: 0 }}
             >
               {isAdmin && (
                 <Button type="primary" icon={<RobotOutlined />} onClick={handleAnalyze}>
@@ -270,12 +291,12 @@ function JobDetail() {
               <Descriptions column={2} bordered size="small">
                 <Descriptions.Item label="问题分类">
                   {categoryInfo ? (
-                    <Tag color={categoryInfo.color}>{categoryInfo.label}</Tag>
+                    <Tag color={toPresetTagColor(categoryInfo.color)}>{categoryInfo.label}</Tag>
                   ) : '-'}
                 </Descriptions.Item>
                 <Descriptions.Item label="分析状态">
                   {statusInfo ? (
-                    <Tag color={statusInfo.color}>{statusInfo.label}</Tag>
+                    <Tag color={toPresetTagColor(statusInfo.color)}>{statusInfo.label}</Tag>
                   ) : '-'}
                 </Descriptions.Item>
                 <Descriptions.Item label="根因摘要" span={2}>
@@ -319,7 +340,7 @@ function JobDetail() {
                     </Button>
                   </div>
                   {showFullReport && (
-                    <div style={{ padding: 16, background: '#fafafa', borderRadius: 8, maxHeight: '500px', overflowY: 'auto' }}>
+                    <div style={{ padding: 16, background: 'var(--surface-subtle)', border: '1px solid var(--border-subtle)', color: 'var(--text-primary)', borderRadius: 8, maxHeight: '500px', overflowY: 'auto' }}>
                       <ReactMarkdown
                         remarkPlugins={[remarkGfm]}
                         components={{
@@ -329,10 +350,10 @@ function JobDetail() {
                             </div>
                           ),
                           th: ({ node: _node, ...props }) => (
-                            <th style={{ border: '1px solid #d9d9d9', padding: '8px 12px', background: '#f5f5f5', textAlign: 'left' }} {...props} />
+                            <th style={{ border: '1px solid var(--border-subtle)', padding: '8px 12px', background: 'var(--surface-raised)', color: 'var(--text-primary)', textAlign: 'left' }} {...props} />
                           ),
                           td: ({ node: _node, ...props }) => (
-                            <td style={{ border: '1px solid #d9d9d9', padding: '8px 12px', verticalAlign: 'top' }} {...props} />
+                            <td style={{ border: '1px solid var(--border-subtle)', padding: '8px 12px', color: 'var(--text-secondary)', verticalAlign: 'top' }} {...props} />
                           ),
                         }}
                       >
@@ -344,10 +365,10 @@ function JobDetail() {
               )}
 
               {analysis.analysis_status === 'analyzing' && (
-                <div style={{ textAlign: 'center', padding: 20 }}>
-                  <Spin tip="分析进行中..." />
-                  <div style={{ marginTop: 12, color: '#8c8c8c' }}>
-                    <p>系统正在自动分析中，请稍后刷新查看结果</p>
+                <div style={{ textAlign: 'center', padding: '48px 0' }}>
+                  <Spin />
+                  <div style={{ marginTop: 12, color: 'var(--text-tertiary)' }}>
+                    <p>分析进行中，请稍后刷新查看结果</p>
                   </div>
                 </div>
               )}
@@ -355,14 +376,27 @@ function JobDetail() {
               {analysis.analysis_status === 'failed' && (
                 <Alert
                   message="分析失败"
-                  description={analysis.error_message || '请点击重新分析按钮重试'}
+                  description={
+                    analysis.error_message
+                    || (isAdmin ? '请点击重新分析按钮重试' : '如需重新分析请联系管理员')
+                  }
                   type="error"
                   showIcon
                   style={{ marginTop: 16 }}
                   action={
-                    <Button size="small" onClick={handleReAnalyze} loading={analyzeMutation.isPending}>
-                      重新分析
-                    </Button>
+                    isAdmin ? (
+                      <Button size="small" onClick={handleReAnalyze} loading={analyzeMutation.isPending}>
+                        重新分析
+                      </Button>
+                    ) : (
+                      <Tooltip title="仅管理员可触发 AI 分析">
+                        <span>
+                          <Button size="small" disabled>
+                            重新分析
+                          </Button>
+                        </span>
+                      </Tooltip>
+                    )
                   }
                 />
               )}
@@ -412,7 +446,7 @@ function JobDetail() {
                         type="error"
                         showIcon
                         style={{ marginTop: 8 }}
-                        icon={<CloseCircleOutlined style={{ color: '#ff4d4f' }} />}
+                        icon={<CloseCircleOutlined style={{ color: 'var(--status-danger)' }} />}
                       />
                     )}
                   </div>
@@ -421,7 +455,7 @@ function JobDetail() {
             })}
           />
         ) : (
-          <Empty description="暂无 Steps 信息" />
+          <Empty description="暂无 Steps 信息" style={{ padding: '48px 0', margin: 0 }} />
         )}
       </Card>
     </div>

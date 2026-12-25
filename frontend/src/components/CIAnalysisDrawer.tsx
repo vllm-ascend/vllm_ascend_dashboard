@@ -227,6 +227,7 @@ export const CIAnalysisDrawer: React.FC<CIAnalysisDrawerProps> = ({
         <Empty
           image={Empty.PRESENTED_IMAGE_SIMPLE}
           description={analysisQuery.isLoading || jobQuery.isLoading ? '正在加载分析记录…' : '暂无分析记录'}
+          style={{ padding: '48px 0' }}
         >
           <Button
             size="small"

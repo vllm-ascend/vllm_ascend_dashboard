@@ -3,7 +3,10 @@
   padding-bottom: 16px;
 }
 
-.daily-table-loading-mask,
+.daily-table-refresh-layout[inert] .ant-table-tbody {
+  opacity: .58;
+}
+
 .daily-page-loading-mask {
   position: absolute;
   inset: 0;
@@ -15,8 +18,34 @@
   cursor: progress;
 }
 
-.daily-table-refresh-layout[aria-busy="true"] .ant-table-wrapper > .ant-spin-nested-loading > div > .ant-spin {
-  visibility: hidden;
+/* Keep the table interactive during a background refresh. Ant Table still
+   handles the initial load; fast reads finish before this line appears. */
+.daily-table-progress {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 2px;
+  overflow: hidden;
+  z-index: 6;
+  pointer-events: none;
+}
+
+.daily-table-progress::before {
+  content: '';
+  display: block;
+  height: 100%;
+  background: var(--brand-500);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .daily-table-progress::before {
+    width: 32%;
+    transform: translateX(-100%);
+    animation: daily-refresh-progress 1.3s ease-in-out 180ms infinite;
+  }
+
+  @keyframes daily-refresh-progress {
+    to { transform: translateX(315%); }
+  }
 }
 
 .daily-table-refresh-layout > .ant-table-wrapper,

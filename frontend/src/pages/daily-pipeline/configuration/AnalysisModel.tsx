@@ -18,15 +18,25 @@ const defaults = { provider: 'daily-model', api: 'openai-completions', maxTokens
 export default function AnalysisModel({ active, canEdit }: { active: boolean; canEdit: boolean }) {
   const [form] = Form.useForm<AnalysisConfig>()
   const client = useQueryClient()
+  const dirtyRef = useRef(false)
   const query = useQuery({ queryKey: ANALYSIS_MODEL_QUERY_KEY, queryFn: getAnalysisConfig, enabled: active, staleTime: 0, retry: false })
   const opening = useDailyTabOpening(active)
-  const refresh = useDailyRefreshFeedback(query.refetch)
+  const refresh = useDailyRefreshFeedback(async () => {
+    const res = await query.refetch()
+    if (res.data) {
+      dirtyRef.current = false
+      form.setFieldsValue({ ...defaults, ...res.data, apiKey: '' } as AnalysisConfig)
+    }
+  })
   useEffect(() => {
-    if (query.data) form.setFieldsValue({ ...defaults, ...query.data, apiKey: '' } as AnalysisConfig)
+    if (query.data && !dirtyRef.current) {
+      form.setFieldsValue({ ...defaults, ...query.data, apiKey: '' } as AnalysisConfig)
+    }
   }, [form, query.data, query.dataUpdatedAt])
   const mutation = useMutation({ mutationFn: saveAnalysisConfig, onSuccess: data => {
+    dirtyRef.current = false
     client.setQueryData(ANALYSIS_MODEL_QUERY_KEY, data)
-    form.setFieldValue('apiKey', '')
+    form.setFieldsValue({ ...defaults, ...data, apiKey: '' } as AnalysisConfig)
     message.success('分析模型已保存')
   }, onError: error => {
     const detail = isAxiosError(error) && error.response?.data?.detail
@@ -62,6 +72,7 @@ export default function AnalysisModel({ active, canEdit }: { active: boolean; ca
         labelCol={{ flex: '180px' }} wrapperCol={{ flex: 'auto' }} labelAlign="left" labelWrap colon
         requiredMark={false} initialValues={defaults}
         disabled={!canEdit || !query.isSuccess}
+        onValuesChange={() => { dirtyRef.current = true }}
         onFinish={v => mutation.mutate(v)}>
         <Form.Item name="provider" label="提供方名称" valuePropName="children"><span /></Form.Item>
         <Form.Item name="api" label="接口协议"><Select options={[

@@ -11,14 +11,14 @@ import VersionCompatibilityFlow from './VersionCompatibilityFlow'
 import './ProcessingProgress.css'
 
 const stageStatus = {
-  discarded: { label: '已废弃', color: '#8c8c8c' },
-  ended: { label: '已结束', color: '#8c8c8c' },
-  pending: { label: '未开始', color: '#8c8c8c' },
-  reset: { label: '待重新处理', color: '#d48806' },
-  waiting: { label: '等待执行', color: '#1677ff' },
-  running: { label: '进行中', color: '#1677ff' },
-  completed: { label: '已完成', color: '#389e0d' },
-  failed: { label: '处理失败', color: '#cf1322' },
+  discarded: { label: '已废弃', color: 'var(--text-tertiary)' },
+  ended: { label: '已结束', color: 'var(--text-tertiary)' },
+  pending: { label: '未开始', color: 'var(--text-tertiary)' },
+  reset: { label: '待重新处理', color: 'var(--status-warning)' },
+  waiting: { label: '等待执行', color: 'var(--brand-600)' },
+  running: { label: '进行中', color: 'var(--brand-600)' },
+  completed: { label: '已完成', color: 'var(--status-success)' },
+  failed: { label: '处理失败', color: 'var(--status-danger)' },
 }
 
 function versionStages(flow: DailyVersionFlow): DailyProcessingStage[] {
