@@ -175,14 +175,14 @@ export default function WorkflowBranchArchivesDrawer({
         <Button
           size="small"
           icon={<ReloadOutlined />}
-          loading={archivesQuery.isFetching}
+          loading={archivesQuery.isRefetching} disabled={archivesQuery.isLoading}
           onClick={() => void archivesQuery.refetch()}
         >
           刷新
         </Button>
       </div>
 
-      <Spin spinning={archivesQuery.isFetching}>
+      <Spin spinning={archivesQuery.isLoading}>
         {records.length === 0 ? (
           <Card variant="borderless" style={{ borderRadius: 10 }}>
             <Empty

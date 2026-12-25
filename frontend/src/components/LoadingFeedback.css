@@ -14,6 +14,37 @@
   height: 100%;
 }
 
+/* Use the active palette for Ant's nested indicators too. In particular,
+   the default dark-algorithm primary is too dim over a tinted mask. */
+.ant-spin .loading-ring.ant-spin-dot {
+  color: var(--brand-600);
+}
+
+/* Table keeps the empty row for its height. Do not announce or paint
+   “no results” underneath an initial spinner. */
+.ant-spin-blur > .ant-table .ant-table-placeholder {
+  visibility: hidden;
+}
+
+/* Ant buttons do not inherit ConfigProvider.spin. Keep the original icon's
+   accessible name, dimensions and enter/leave motion, and redraw its arc. */
+.anticon.anticon-loading {
+  position: relative;
+}
+
+.anticon.anticon-loading > svg {
+  visibility: hidden;
+}
+
+.anticon.anticon-loading::after {
+  content: '';
+  position: absolute;
+  inset: .04em;
+  border: .13em solid currentColor;
+  border-left-color: color-mix(in srgb, currentColor 17%, transparent);
+  border-radius: 50%;
+}
+
 .loading-state-section {
   display: grid;
   min-height: 160px;
@@ -89,7 +120,8 @@
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .loading-ring-turn {
+  .loading-ring-turn,
+  .anticon.anticon-loading.anticon-spin {
     animation: loading-ring-rotate 900ms linear infinite;
   }
 
@@ -109,7 +141,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .anticon.anticon-spin, .anticon .anticon-spin,
+  .anticon.anticon-spin, .anticon.anticon-spin::before, .anticon .anticon-spin,
   .ant-skeleton.ant-skeleton-active .ant-skeleton-content :is(.ant-skeleton-title, .ant-skeleton-paragraph > li) {
     animation: none;
   }

@@ -1195,6 +1195,7 @@ function DailyFailureTracking() {
             {(!isPageError || pageData) && <RefreshLayout
               refresh={() => Promise.all([refetchPage(), refetchAnalyses()])}
               refreshing={isPageFetching}
+              initialLoading={isPageLoading}
               stale={isPagePlaceholder}
               table={(
                 <Table

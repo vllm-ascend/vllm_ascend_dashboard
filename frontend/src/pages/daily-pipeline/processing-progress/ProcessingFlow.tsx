@@ -1,6 +1,6 @@
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
 import type { CSSProperties } from 'react'
-import { Badge, Button, Descriptions, Drawer, List, Space, Spin, Typography } from 'antd'
+import { Badge, Button, Descriptions, Drawer, List, Space, Typography } from 'antd'
 import type { DailyFailedCaseDetail, DailyProcessingStage, DailyVersionFlow } from '../../../types/dailyPipeline'
 import { formatCollectionTime } from '../collection/collectionDisplay'
 import { processingTimelinePaths } from './processingTimelinePaths'
@@ -41,12 +41,11 @@ function versionStages(flow: DailyVersionFlow): DailyProcessingStage[] {
   ]
 }
 
-function ProcessingFlow({ flow, failureId, initialStageId = null, allowManual = false, loading = false }: {
+function ProcessingFlow({ flow, failureId, initialStageId = null, allowManual = false }: {
   flow: DailyFailedCaseDetail['processingFlow']
   failureId?: string
   initialStageId?: string | null
   allowManual?: boolean
-  loading?: boolean
 }) {
   const [selectedId, setSelectedId] = useState<string | null>(initialStageId)
   const version = flow.versionFlow
@@ -131,7 +130,6 @@ function ProcessingFlow({ flow, failureId, initialStageId = null, allowManual = 
     </details>}
     <Drawer rootClassName="daily-processing-stage-drawer" title={selectedStage?.name} placement="right" width={1080}
       styles={{ wrapper: { maxWidth: '100vw' } }} open={Boolean(selectedStage)} onClose={() => setSelectedId(null)} destroyOnHidden>
-      <Spin spinning={loading}>
       {selectedStage && <Fragment key={`${failureId ?? ''}:${selectedStage.id}`}>
         <Descriptions size="small" column={1} items={[
         { key: 'status', label: '状态', children: <Badge color={stageStatus[selectedStage.status].color} text={stageStatus[selectedStage.status].label} /> },
@@ -173,7 +171,6 @@ function ProcessingFlow({ flow, failureId, initialStageId = null, allowManual = 
           </List.Item>} />
         </div>}
       </Fragment>}
-      </Spin>
     </Drawer>
   </section>
 }

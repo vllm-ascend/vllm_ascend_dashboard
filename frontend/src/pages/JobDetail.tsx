@@ -1,6 +1,9 @@
 import { errorText, responseErrorText } from '../utils/requestError'
 import { useParams, useNavigate, useLocation } from 'react-router-dom'
-import { Card, Button, Space, Typography, Tag, Descriptions, Timeline, Empty, Alert, Tooltip, message, Spin } from 'antd'
+import { Card, Button, Space, Typography, Tag, Descriptions, Timeline, Empty, Alert, message } from 'antd'
+import { LoadingState } from '../components/LoadingFeedback'
+import { QueryFailure } from '../components/QueryFailure'
+import { getAnalysisProgressSummary } from '../components/CIAnalysisProgress'
 import {
   ArrowLeftOutlined,
   CheckCircleOutlined,
@@ -18,7 +21,7 @@ import { useJobDetail } from '../hooks/useCI'
 import { useJobOwners } from '../hooks/useJobOwners'
 import { useCurrentUser } from '../hooks/useCurrentUser'
 import { useJobFailureAnalysis, useFailureAnalysisReport, useAnalyzeFailedJob } from '../hooks/useFailureAnalysis'
-import { PROBLEM_CATEGORY_MAP, ANALYSIS_STATUS_MAP } from '../services/failureAnalysis'
+import { PROBLEM_CATEGORY_MAP, getAnalysisStatusInfo } from '../services/failureAnalysis'
 import { formatTimezone } from '../utils/timezone'
 import { renderStatusTag, renderConclusionTag, formatDuration, renderHardwareTag } from '../utils/ciRenderers'
 
@@ -68,10 +71,12 @@ function JobDetail() {
 
   const { data: job, isLoading, refetch } = useJobDetail(jobIdNum)
   const { data: jobOwners } = useJobOwners()
-  const { data: analysis } = useJobFailureAnalysis(jobIdNum)
-  const { data: reportData } = useFailureAnalysisReport(
+  const analysisQuery = useJobFailureAnalysis(jobIdNum)
+  const analysis = analysisQuery.data
+  const reportQuery = useFailureAnalysisReport(
     analysis?.analysis_status === 'completed' ? analysis?.id : null
   )
+  const reportData = reportQuery.data
   const analyzeMutation = useAnalyzeFailedJob()
   const { data: currentUser } = useCurrentUser()
   const isAdmin = currentUser?.role === 'admin' || currentUser?.role === 'super_admin'
@@ -112,16 +117,9 @@ function JobDetail() {
     analyzeMutation.mutate({ jobId: jobIdNum, force: true })
   }
 
-  const handleReAnalyze = () => {
-    if (!isAdmin || !jobIdNum) return
-    analyzeMutation.mutate({ jobId: jobIdNum, force: true })
-  }
-
   const isFailed = job?.conclusion === 'failure' || job?.conclusion === 'cancelled'
 
-  const statusInfo = analysis
-    ? ANALYSIS_STATUS_MAP[analysis.analysis_status] || { color: 'default', label: analysis.analysis_status }
-    : null
+  const statusInfo = analysis ? getAnalysisStatusInfo(analysis) : null
 
   const categoryInfo = analysis?.problem_category
     ? PROBLEM_CATEGORY_MAP[analysis.problem_category] || { color: 'default', label: analysis.problem_category }
@@ -129,10 +127,7 @@ function JobDetail() {
 
   if (isLoading) {
     return (
-      <div style={{ padding: '48px 0', textAlign: 'center' }}>
-        <Spin size="large" />
-        <div style={{ marginTop: 12, color: 'var(--text-tertiary)' }}>加载中...</div>
-      </div>
+      <LoadingState label="正在加载 Job 详情…" />
     )
   }
 
@@ -248,45 +243,32 @@ function JobDetail() {
           }
           style={{ marginBottom: 24 }}
           extra={
-            isAdmin ? (
+            isAdmin && !analysisQuery.isLoading && !analysisQuery.isError && analysis?.analysis_status !== 'analyzing' ? (
               <Space>
                 <Button
                   icon={<RobotOutlined />}
                   loading={analyzeMutation.isPending}
-                  onClick={analysis ? handleReAnalyze : handleAnalyze}
+                  onClick={handleAnalyze}
                   type="primary"
                   size="small"
                 >
-                  {analysis ? '重新分析' : '开始分析'}
+                  {analyzeMutation.isPending ? '提交中…' : analysis ? '重新分析' : '开始分析'}
                 </Button>
               </Space>
             ) : null
           }
         >
-          {analyzeMutation.isPending && (
-            <div style={{ textAlign: 'center', padding: '48px 0' }}>
-              <Spin size="large" />
-              <div style={{ marginTop: 16, color: 'var(--text-tertiary)' }}>
-                <p>AI 正在分析失败原因，请耐心等待...</p>
-              </div>
-            </div>
-          )}
-
-          {!analyzeMutation.isPending && !analysis && (
+          {analysisQuery.isLoading ? (
+            <LoadingState label="正在加载分析记录…" />
+          ) : analysisQuery.isError && !analysis ? (
+            <QueryFailure subject="分析记录" error={analysisQuery.error} retrying={analysisQuery.isFetching} onRetry={analysisQuery.refetch} />
+          ) : !analysis ? (
             <Empty
-              description={isAdmin ? "该失败 Job 尚未进行智能诊断分析" : "暂无分析结果（仅管理员可触发分析）"}
+              description={analyzeMutation.isPending ? '正在提交分析任务…' : isAdmin ? '暂无分析记录' : '暂无分析结果（仅管理员可触发分析）'}
               image={Empty.PRESENTED_IMAGE_SIMPLE}
               style={{ padding: '48px 0', margin: 0 }}
-            >
-              {isAdmin && (
-                <Button type="primary" icon={<RobotOutlined />} onClick={handleAnalyze}>
-                  开始分析
-                </Button>
-              )}
-            </Empty>
-          )}
-
-          {!analyzeMutation.isPending && analysis && (
+            />
+          ) : (
             <div>
               <Descriptions column={2} bordered size="small">
                 <Descriptions.Item label="问题分类">
@@ -364,13 +346,13 @@ function JobDetail() {
                 </div>
               )}
 
+              {reportQuery.isLoading && <LoadingState label="正在加载分析报告…" />}
+              {reportQuery.isError && !reportData && (
+                <QueryFailure subject="分析报告" error={reportQuery.error} onRetry={reportQuery.refetch} retrying={reportQuery.isFetching} />
+              )}
+
               {analysis.analysis_status === 'analyzing' && (
-                <div style={{ textAlign: 'center', padding: '48px 0' }}>
-                  <Spin />
-                  <div style={{ marginTop: 12, color: 'var(--text-tertiary)' }}>
-                    <p>分析进行中，请稍后刷新查看结果</p>
-                  </div>
-                </div>
+                <LoadingState label={getAnalysisProgressSummary(analysis).label} detail="每 3 秒自动刷新进度。" />
               )}
 
               {analysis.analysis_status === 'failed' && (
@@ -383,21 +365,6 @@ function JobDetail() {
                   type="error"
                   showIcon
                   style={{ marginTop: 16 }}
-                  action={
-                    isAdmin ? (
-                      <Button size="small" onClick={handleReAnalyze} loading={analyzeMutation.isPending}>
-                        重新分析
-                      </Button>
-                    ) : (
-                      <Tooltip title="仅管理员可触发 AI 分析">
-                        <span>
-                          <Button size="small" disabled>
-                            重新分析
-                          </Button>
-                        </span>
-                      </Tooltip>
-                    )
-                  }
                 />
               )}
             </div>

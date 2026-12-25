@@ -455,7 +455,6 @@ export default function NightlyCasesPanel() {
         rowKey="key"
         columns={columns}
         dataSource={items}
-        loading={query.isLoading}
         tableRender={loadError && !data ? (_, __, { toolbar }) => <>{toolbar}{loadError}</> : undefined}
         search={false}
         cardProps={false}
@@ -586,7 +585,7 @@ export default function NightlyCasesPanel() {
               setPageSize(nextPageSize)
             },
           },
-          query.isPlaceholderData,
+          query,
         )}
         scroll={{ x: 1248 }}
       />

@@ -1,6 +1,7 @@
 import { isAxiosError } from 'axios'
 import { responseErrorText } from '../utils/requestError'
 import {useCallback, useEffect, useMemo, useRef, useState} from 'react'
+import { LoadingState } from '../components/LoadingFeedback'
 import * as echarts from 'echarts'
 import {useNavigate, useParams} from 'react-router-dom'
 
@@ -1982,7 +1983,7 @@ function ContributorBoardSettingsPage() {
     setApplyMode('draft')
   }
 
-  if (loading) return <div style={{ padding: '48px 0', textAlign: 'center' }}><Spin size="large" /></div>
+  if (loading) return <LoadingState />
 
   return (
     <Spin tip="加载中" spinning={calculating}>
@@ -2967,7 +2968,7 @@ function ContributorDetailPage() {
     { name: '代码行数', dataKey: 'code_additions', color: p.warning, yAxisIndex: 1 },
   ], [p])
 
-  if (loading) return <div style={{ padding: '48px 0', textAlign: 'center' }}><Spin size="large" /></div>
+  if (loading) return <LoadingState />
 
   if (!detail) {
     return <div style={{ padding: '48px 0', textAlign: 'center' }}><Empty description={`未找到贡献者: ${login}`} /></div>

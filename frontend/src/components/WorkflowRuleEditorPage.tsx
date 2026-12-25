@@ -293,7 +293,7 @@ export default function WorkflowRuleEditorPage() {
             requiredMark={false}
             colon
             size="small"
-            disabled={saveDisabled}
+            disabled={saveDisabled || editorBusy}
             onFinish={handleFinish}
             className="daily-case-config-form"
           >
@@ -606,14 +606,15 @@ export default function WorkflowRuleEditorPage() {
                   icon={<SaveOutlined />}
                   htmlType="submit"
                   loading={saveMutation.isPending}
-                  disabled={saveDisabled}
+                  disabled={saveDisabled || editorBusy}
                 >
                   保存
                 </Button>
                 <Button
                   className="daily-trigger-refresh"
                   icon={<ReloadOutlined />}
-                  disabled={false}
+                  disabled={editorBusy}
+                  loading={refreshFeedback.pending}
                   onClick={() => void refreshFeedback.run()}
                 >
                   刷新
@@ -621,7 +622,7 @@ export default function WorkflowRuleEditorPage() {
               </Space>
             </Form.Item>
           </Form>
-          {editorBusy && (
+          {configQuery.isLoading && (
             <div className="daily-trigger-settings-mask" role="status" aria-label="正在加载规则">
               <Spin />
             </div>

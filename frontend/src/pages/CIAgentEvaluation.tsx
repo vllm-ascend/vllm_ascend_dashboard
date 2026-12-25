@@ -709,6 +709,7 @@ export default function CIAgentEvaluation() {
         {(!query.isError || query.data) && <RefreshLayout
           refresh={() => query.refetch()}
           refreshing={query.isFetching}
+          initialLoading={query.isLoading}
           stale={query.isPlaceholderData}
           table={(
             <Table<CIEvaluationRow>

@@ -1,7 +1,8 @@
 import { responseErrorText } from '../utils/requestError'
 import { useEffect, useRef, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Alert, Button, Card, Checkbox, Collapse, Empty, Modal, Segmented, Space, Spin, Table, Tag, Typography, message } from 'antd'
+import { Alert, Button, Card, Checkbox, Collapse, Empty, Modal, Segmented, Space, Table, Tag, Typography, message } from 'antd'
+import { LoadingState } from './LoadingFeedback'
 import { CopyOutlined, GithubOutlined, RobotOutlined } from '@ant-design/icons'
 import api from '../services/api'
 import { createJobLogRootCause, getJobComparison, getJobLogRootCause, getJobPerformanceTrends, refreshRunVersionSnapshot } from '../services/ci'
@@ -282,7 +283,7 @@ function PerformanceAccuracyView({ timeline, loading }: { timeline: CIJob[]; loa
       : current.filter(value => value !== metricType))
   }
 
-  if (loading || trends.isLoading) return <div className="job-history-view-enter" style={{ padding: '48px 0', textAlign: 'center' }}><Spin /><div style={{ marginTop: 12, color: 'var(--text-tertiary)' }}>正在读取 Run Pytest 与 Stream logs</div></div>
+  if (loading || trends.isLoading) return <LoadingState label="正在读取 Run Pytest 与 Stream logs…" />
   if (trends.isError) return <Alert className="job-history-view-enter" type="error" showIcon message="性能精度数据加载失败" description="请检查 GitHub Token 或稍后重试。" />
   return <div className="job-history-view-enter" style={{ marginTop: 12 }}>
     {chartPoints.length === 0 ? <Empty description="最近 30 次运行中未识别到 OTT 或 Accuracy" style={{ padding: '48px 0', margin: 0 }} /> : <div>
@@ -543,7 +544,7 @@ export function JobHistoryWorkspace({ job, workflowName }: { job: CIJob; workflo
         />
       </div>
 
-      {historyView === 'overview' && (isLoading ? <div className="job-history-view-enter" style={{ padding: '48px 0', textAlign: 'center' }}><Spin /></div> : timeline.length === 0 ? (
+      {historyView === 'overview' && (isLoading ? <LoadingState /> : timeline.length === 0 ? (
         <Empty description="暂无同名 Job 历史记录" style={{ padding: '48px 0', margin: 0 }} />
       ) : (
         <div className="job-history-view-enter"
@@ -607,11 +608,7 @@ export function JobHistoryWorkspace({ job, workflowName }: { job: CIJob; workflo
       {historyView === 'performance' && <PerformanceAccuracyView timeline={timeline} loading={isLoading} />}
 
       {historyView === 'overview' && canCompare && comparison.isLoading && (
-        <div style={{ padding: '48px 0', textAlign: 'center' }}>
-          <Spin size="large" />
-          <div style={{ marginTop: 12, color: 'var(--text-secondary)' }}>正在获取 PR 证据链，请稍候…</div>
-          <div style={{ marginTop: 8 }}><Text type="secondary">PR 较多时需要从 GitHub 分批获取合入时间和详情，请不要重复点击 Start / End。</Text></div>
-        </div>
+        <LoadingState label="正在获取 PR 证据链…" detail="PR 较多时会分批获取合入时间和详情，无需重复点击 Start / End。" />
       )}
       {historyView === 'overview' && canCompare && comparison.isError && <Alert type="error" showIcon message="差异证据加载失败，请检查后端日志。" />}
       {historyView === 'overview' && comparison.data && (
@@ -687,7 +684,7 @@ export function JobHistoryWorkspace({ job, workflowName }: { job: CIJob; workflo
               key: 'logs',
               label: `区间日志汇总（${intervalRecords.length} 个节点）`,
               children: intervalLogSummaries.isLoading
-                ? <div style={{ padding: '48px 0', textAlign: 'center' }}><Spin /><div style={{ marginTop: 12, color: 'var(--text-tertiary)' }}>正在汇总区间日志</div></div>
+                ? <LoadingState label="正在汇总区间日志…" />
                 : <Space direction="vertical" size={8} style={{ width: '100%' }}>
                     {(intervalLogSummaries.data || []).map(({ record, summary, source }) => (
                       <div key={record.job_id} style={{ borderLeft: `3px solid ${record.conclusion === 'success' ? 'var(--status-success)' : 'var(--status-danger)'}`, padding: '8px 12px', background: 'var(--surface-subtle)', borderRadius: '0 6px 6px 0' }}>
@@ -711,7 +708,7 @@ export function JobHistoryWorkspace({ job, workflowName }: { job: CIJob; workflo
         width={760}
         footer={<Button onClick={() => setSummaryJobId(null)}>关闭</Button>}
       >
-        {storedSummary.isLoading ? <div style={{ padding: 30, textAlign: 'center' }}><Spin /></div> : storedSummary.data?.status === 'completed' ? (
+        {storedSummary.isLoading ? <LoadingState /> : storedSummary.data?.status === 'completed' ? (
           <Space direction="vertical" size={12} style={{ width: '100%' }}>
             <Alert
               type="error"

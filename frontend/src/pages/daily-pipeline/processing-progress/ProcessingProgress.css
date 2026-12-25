@@ -453,12 +453,7 @@
   margin-bottom: 16px;
 }
 
-.daily-processing-loading-placeholder {
-  min-height: 180px;
-}
-
-.daily-processing-loading .ant-spin-blur,
-.daily-processing-stage-drawer .ant-spin-blur {
+.daily-processing-loading .ant-spin-blur {
   pointer-events: none;
   user-select: none;
 }

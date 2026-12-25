@@ -74,7 +74,7 @@ export default function UpstreamIssueDetail() {
                 />
               </div>
               <div className="up-toolbar-actions">
-                <Button icon={<ReloadOutlined />} loading={issuesQuery.isFetching} onClick={() => issuesQuery.refetch()}>
+                <Button icon={<ReloadOutlined />} loading={issuesQuery.isRefetching} disabled={issuesQuery.isLoading} onClick={() => issuesQuery.refetch()}>
                   刷新
                 </Button>
               </div>
@@ -82,7 +82,7 @@ export default function UpstreamIssueDetail() {
             <Table
               size="small"
               rowKey="id"
-              loading={issuesQuery.isFetching}
+              loading={issuesQuery.isLoading}
               dataSource={issuesQuery.data?.items || []}
               columns={issueColumns()}
               scroll={{ x: ISSUE_TABLE_WIDTH }}

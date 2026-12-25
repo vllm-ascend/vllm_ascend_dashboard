@@ -853,6 +853,7 @@ function BuildTriggerTasks() {
               () => Promise.all([tasksQuery.refetch(), workflowsQuery.refetch()]),
               tasksQuery.isFetching || workflowsQuery.isFetching || removeTask.isPending,
               false,
+              tasksQuery,
             )}
             scroll={{ x: 'max-content' }}
             rowSelection={canManage ? {

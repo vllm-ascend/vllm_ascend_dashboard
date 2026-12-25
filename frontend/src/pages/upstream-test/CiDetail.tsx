@@ -127,7 +127,7 @@ export default function UpstreamCiDetail() {
                 />
               </div>
               <div className="up-toolbar-actions">
-                <Button icon={<ReloadOutlined />} loading={detailQuery.isFetching} onClick={() => detailQuery.refetch()}>
+                <Button icon={<ReloadOutlined />} loading={detailQuery.isRefetching} disabled={detailQuery.isLoading} onClick={() => detailQuery.refetch()}>
                   刷新
                 </Button>
               </div>
@@ -135,7 +135,7 @@ export default function UpstreamCiDetail() {
             <Table
               size="small"
               rowKey="id"
-              loading={detailQuery.isFetching}
+              loading={detailQuery.isLoading}
               dataSource={detail?.cases.items || []}
               columns={caseColumns()}
               scroll={{ x: CASE_TABLE_WIDTH }}

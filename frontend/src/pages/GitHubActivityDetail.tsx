@@ -1,5 +1,6 @@
 import { responseErrorText } from '../utils/requestError'
 import { useState } from 'react'
+import { LoadingState } from '../components/LoadingFeedback'
 import { useParams, useNavigate } from 'react-router-dom'
 import { Card, Table, Space, Tag, Typography, Button, Tooltip, Alert, message, Tabs, Empty, DatePicker, Modal, Segmented } from 'antd'
 import {
@@ -81,7 +82,6 @@ function GitHubActivityDetail() {
 
   // 默认显示前一天
   const [selectedDate, setSelectedDate] = useState<string>(dayjs().subtract(1, 'day').format('YYYY-MM-DD'))
-  const [isFetching, setIsFetching] = useState(false)
   const [isConfirmVisible, setIsConfirmVisible] = useState(false)
   const [trendDays, setTrendDays] = useState<number>(7)
 
@@ -114,7 +114,6 @@ function GitHubActivityDetail() {
 
   // 处理手动采集/重新采集数据
   const handleFetchData = async () => {
-    setIsFetching(true)
     try {
       await fetchDailyDataMutation.mutateAsync({
         project: project as string,
@@ -129,14 +128,12 @@ function GitHubActivityDetail() {
     } catch (error) {
       message.error(responseErrorText(error) || '采集失败')
     } finally {
-      setIsFetching(false)
       setIsConfirmVisible(false)
     }
   }
 
   // 处理刷新数据（仅更新 PR 和 Issue 状态）
   const handleRefresh = async () => {
-    setIsFetching(true)
     try {
       await refreshStatusMutation.mutateAsync({
         project: project as string,
@@ -148,8 +145,6 @@ function GitHubActivityDetail() {
       queryClient.invalidateQueries({ queryKey: ['daily-data', project, selectedDate] })
     } catch (error) {
       message.error(responseErrorText(error) || '刷新失败')
-    } finally {
-      setIsFetching(false)
     }
   }
 
@@ -434,7 +429,7 @@ function GitHubActivityDetail() {
               <Button
                 icon={<ThunderboltOutlined />}
                 onClick={showConfirm}
-                loading={isFetching}
+                disabled={refreshStatusMutation.isPending || fetchDailyDataMutation.isPending}
               >
                 {isRefresh ? '重新采集' : '采集数据'}
               </Button>
@@ -442,9 +437,10 @@ function GitHubActivityDetail() {
           )}
           <Tooltip title="刷新PR/ISSUE状态">
             <Button
-              icon={<SyncOutlined spin={isFetching} />}
+              icon={<SyncOutlined />}
               onClick={handleRefresh}
-              loading={isFetching}
+              disabled={fetchDailyDataMutation.isPending}
+              loading={refreshStatusMutation.isPending}
             >
               刷新
             </Button>
@@ -560,10 +556,7 @@ function GitHubActivityDetail() {
                     />
                   </div>
                   {isTrendLoading ? (
-                    <div style={{ textAlign: 'center', padding: '48px 0' }}>
-                      <SyncOutlined spin style={{ fontSize: 24, color: 'var(--brand-600)' }} />
-                      <Text style={{ marginLeft: 8 }}>加载趋势数据...</Text>
-                    </div>
+                    <LoadingState label="正在加载趋势数据…" />
                   ) : trendData?.data && trendData.data.length > 0 ? (
                     <ResponsiveContainer width="100%" height={400}>
                       <LineChart data={trendData.data} margin={{ top: 20, right: 30, left: 20, bottom: 5 }}>
@@ -647,9 +640,9 @@ function GitHubActivityDetail() {
             key="confirm"
             type="primary"
             onClick={handleFetchData}
-            loading={isFetching}
+            loading={fetchDailyDataMutation.isPending}
           >
-            {isFetching ? '采集中...' : '确认'}
+            {fetchDailyDataMutation.isPending ? '采集中…' : '确认'}
           </Button>,
         ]}
       >

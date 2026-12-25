@@ -5,7 +5,6 @@ import { ApiOutlined, PlayCircleOutlined, ReloadOutlined, SaveOutlined } from '@
 import { useDailyCases, useDailySchedulePreview, useDailyTriggerConfig, useSaveDailyTriggerConfig, useSyncDailyTriggerWorkflow, useTestDailyTriggerConnection, useTriggerDailyPipeline } from '../../../hooks/useDailyPipeline'
 import type { DailyTriggerConfigInput } from '../../../types/dailyPipeline'
 import { useDailyRefreshFeedback } from '../shared/useDailyRefreshFeedback'
-import { useDailyTabOpening } from '../shared/useDailyTabOpening'
 import { useDailyQueryError } from '../shared/useDailyQueryError'
 import CronExpressionInput from './CronExpressionInput'
 import DailyTriggerPreview from './DailyTriggerPreview'
@@ -94,8 +93,7 @@ function DailyTriggerSettings({ active, canEdit }: { active: boolean; canEdit: b
       await preview.refetch()
     }
   })
-  const opening = useDailyTabOpening(active)
-  const loading = active && (opening || isFetching || casesQuery.isFetching || refresh.pending || saveConfig.isPending || syncWorkflow.isPending)
+  const loading = active && (isFetching || casesQuery.isFetching || refresh.pending || saveConfig.isPending || syncWorkflow.isPending)
   const triggerDisabled = !canEdit || !active || loading || (isError && !data) || saveConfig.isPending || testConnection.isPending || triggerPipeline.isPending
   const saveDisabled = !canEdit || (isError && !data) || triggerPipeline.isPending || testConnection.isPending || (hasCron && (preview.isPending || preview.isError))
   const readOnlyTooltip = !canEdit ? '仅管理员可修改或手动触发' : undefined
@@ -192,7 +190,7 @@ function DailyTriggerSettings({ active, canEdit }: { active: boolean; canEdit: b
             >
               <CronExpressionInput allowClear placeholder="留空并保存可取消定时触发" maxLength={120} />
             </Form.Item>
-            <DailyWorkflowFields workflow={data?.workflow} canEdit={canEdit} onSync={() => void handleSyncWorkflow()} />
+            <DailyWorkflowFields workflow={data?.workflow} canEdit={canEdit} syncing={syncWorkflow.isPending} onSync={() => void handleSyncWorkflow()} />
           </Form>
           <div className="daily-cases-actions daily-trigger-manual-action">
             <Tooltip title={readOnlyTooltip}>
@@ -229,6 +227,7 @@ function DailyTriggerSettings({ active, canEdit }: { active: boolean; canEdit: b
               className="daily-trigger-refresh"
               icon={<ReloadOutlined />}
               disabled={saveConfig.isPending || testConnection.isPending || triggerPipeline.isPending}
+              loading={refresh.pending}
               onClick={() => void refresh.run()}
             >刷新</Button>
             <Button
@@ -240,7 +239,7 @@ function DailyTriggerSettings({ active, canEdit }: { active: boolean; canEdit: b
             >连通性测试</Button>
           </Space>
         </div>
-        {loading && <div className="daily-trigger-settings-mask" role="status" aria-label="正在加载流水线配置">
+        {active && ((isFetching && !data) || casesQuery.isLoading) && <div className="daily-trigger-settings-mask" role="status" aria-label="正在加载流水线配置">
           <Spin />
         </div>}
       </div>

@@ -2,6 +2,7 @@ import { errorText, responseErrorText } from '../utils/requestError'
 import { useMemo, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { QueryFailure } from '../components/QueryFailure'
+import { LoadingState } from '../components/LoadingFeedback'
 import {
   Card,
   Table,
@@ -20,7 +21,6 @@ import {
   Tabs,
   Timeline,
   Tooltip,
-  Spin,
   Empty,
   Popconfirm,
 } from 'antd'
@@ -1022,7 +1022,7 @@ function ProjectBoard() {
       >
         {reportPreviewLoading ? (
           <div className="project-modal-center">
-            <Spin tip="正在加载报告..." size="large" />
+            <LoadingState label="正在加载报告…" />
           </div>
         ) : reportPreviewHtml ? (
           <iframe

@@ -243,10 +243,6 @@ html { scroll-behavior: smooth; }
   .ant-card-hoverable:hover {
     transform: none;
   }
-
-  .stripe-loading-spinner {
-    animation-duration: 3s;
-  }
 }
 
 /* Product-wide component finish */
@@ -893,13 +889,29 @@ html { scroll-behavior: smooth; }
   color: var(--text-tertiary);
 }
 
+/* An empty cell still spans the full width of a horizontally scrollable
+   table. Anchor its hint to the visible body, even when scrolled sideways. */
+@supports (width: 1cqi) {
+  .ant-table-container > :is(.ant-table-content, .ant-table-body):has(.ant-table-placeholder) {
+    container-type: inline-size;
+  }
+
+  .ant-table-placeholder > .ant-table-cell > .ant-empty {
+    position: sticky;
+    inset-inline-start: 16px;
+    inline-size: min(100%, 100cqi - 32px);
+    margin-inline: 0;
+  }
+}
+
+.app-content .ant-table-wrapper .ant-table-tbody > .ant-table-placeholder,
+.app-content .ant-table-wrapper .ant-table-tbody > .ant-table-placeholder:hover > td {
+  background: transparent;
+}
+
 .ant-skeleton .ant-skeleton-content .ant-skeleton-title,
 .ant-skeleton .ant-skeleton-content .ant-skeleton-paragraph > li {
   border-radius: var(--radius-xs);
-}
-
-.ant-spin-nested-loading > div > .ant-spin .ant-spin-dot-item {
-  background-color: var(--brand-600);
 }
 
 .ant-spin-container::after {
@@ -912,7 +924,9 @@ html { scroll-behavior: smooth; }
     padding-inline: 16px;
   }
 
-  .ant-table-wrapper {
+  /* With scroll.x, Ant already supplies the scrollable body. Scrolling
+     its wrapper too creates a vertical scrollbar around the pagination. */
+  .ant-table-wrapper:not(:has(.ant-table-scroll-horizontal)) {
     overflow-x: auto;
   }
 }
@@ -1072,10 +1086,6 @@ select {
 
 [data-workspace-theme="realDark"] .ant-empty-img-simple-path {
   fill: #202f46;
-}
-
-[data-workspace-theme="realDark"] .ant-spin-nested-loading > div > .ant-spin .ant-spin-dot-item {
-  background-color: var(--brand-500);
 }
 
 [data-workspace-theme="realDark"] .npu-occupancy-analysis-group:has(.npu-occupancy-run-table) .npu-occupancy-analysis-row {

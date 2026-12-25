@@ -1,5 +1,6 @@
 import { errorText, responseErrorText } from '../utils/requestError'
 import { useState, useEffect } from 'react'
+import GitCacheActions, { type CacheAction, type CacheRepo } from '../components/GitCacheActions'
 import {
   Card,
   Descriptions,
@@ -146,7 +147,7 @@ function SystemConfig() {
   const [syncActiveTab, setSyncActiveTab] = useState('project_cache')
   const [cacheDirForm] = Form.useForm()
   const [isCacheDirModalOpen, setIsCacheDirModalOpen] = useState(false)
-  const [isCacheUpdating, setIsCacheUpdating] = useState(false)
+  const [cacheAction, setCacheAction] = useState<CacheAction | null>(null)
   const [gitCacheStatus, setGitCacheStatus] = useState<GitCacheStatus | null>(null)
   const [gitCacheStatusLoading, setGitCacheStatusLoading] = useState(false)
   const [githubCacheDir, setGithubCacheDir] = useState<string>('')
@@ -472,7 +473,7 @@ function SystemConfig() {
       cancelText: '取消',
       okButtonProps: { danger: true },
       onOk: async () => {
-        setIsCacheUpdating(true)
+        setCacheAction('rebuild')
         try {
           await rebuildLocalCache()
           message.success('本地缓存已重建，正在获取 git 历史和 tags，这可能需要几分钟...')
@@ -480,7 +481,7 @@ function SystemConfig() {
         } catch (error) {
           message.error('重建缓存失败：' + (responseErrorText(error) || errorText(error)))
         } finally {
-          setIsCacheUpdating(false)
+          setCacheAction(null)
         }
       },
     })
@@ -493,7 +494,7 @@ function SystemConfig() {
       okText: '确认',
       cancelText: '取消',
       onOk: async () => {
-        setIsCacheUpdating(true)
+        setCacheAction('fix')
         try {
           await fixLocalCache()
           message.success('本地缓存已修复')
@@ -501,14 +502,14 @@ function SystemConfig() {
         } catch (error) {
           message.error('修复缓存失败：' + (responseErrorText(error) || errorText(error)))
         } finally {
-          setIsCacheUpdating(false)
+          setCacheAction(null)
         }
       },
     })
   }
 
-  const handleSyncGitCache = async (repoType: 'ascend' | 'vllm' | 'all') => {
-    setIsCacheUpdating(true)
+  const handleSyncGitCache = async (repoType: CacheRepo) => {
+    setCacheAction(repoType)
     try {
       const result = await syncGitCache(repoType)
       if (result.success) {
@@ -522,7 +523,7 @@ function SystemConfig() {
     } catch (error) {
       message.error('同步失败：' + (responseErrorText(error) || errorText(error)))
     } finally {
-      setIsCacheUpdating(false)
+      setCacheAction(null)
     }
   }
 
@@ -1694,37 +1695,12 @@ function SystemConfig() {
 
         {/* 操作按钮 */}
         <Card className="sysconf-card" title="缓存操作">
-          <div className="sysconf-action-bar">
-            <Space wrap>
-              <Button
-                icon={<SyncOutlined spin={isCacheUpdating} />}
-                onClick={() => handleSyncGitCache('all')}
-                loading={isCacheUpdating}
-              >
-                同步所有仓库
-              </Button>
-              <Button
-                icon={<SyncOutlined spin={isCacheUpdating} />}
-                onClick={() => handleSyncGitCache('ascend')}
-                loading={isCacheUpdating}
-              >
-                同步 ascend 仓库
-              </Button>
-              <Button
-                icon={<SyncOutlined spin={isCacheUpdating} />}
-                onClick={() => handleSyncGitCache('vllm')}
-                loading={isCacheUpdating}
-              >
-                同步 vllm 仓库
-              </Button>
-              <Button icon={<ExperimentOutlined />} onClick={handleFixCache} loading={isCacheUpdating}>
-                修复缓存
-              </Button>
-            </Space>
-            <Button danger icon={<SyncOutlined />} onClick={handleRebuildCache} loading={isCacheUpdating}>
-              重建缓存
-            </Button>
-          </div>
+          <GitCacheActions
+            pending={cacheAction}
+            onSync={handleSyncGitCache}
+            onFix={handleFixCache}
+            onRebuild={handleRebuildCache}
+          />
         </Card>
       </Space>
     )

@@ -237,33 +237,6 @@
   border: none;
 }
 
-/* Loading State */
-.stripe-loading {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: var(--space-40);
-  color: var(--color-body);
-  font-family: var(--font-primary);
-  font-feature-settings: "ss01" on;
-}
-
-.stripe-loading-spinner {
-  width: 32px;
-  height: 32px;
-  border: 3px solid var(--border-default);
-  border-top-color: var(--stripe-purple);
-  border-radius: 50%;
-  animation: spin 1s linear infinite;
-  margin-right: var(--space-12);
-}
-
-@keyframes spin {
-  to {
-    transform: rotate(360deg);
-  }
-}
-
 /* Empty State */
 .stripe-empty {
   display: flex;
@@ -358,8 +331,7 @@
   height: 100%;
 }
 
-.workspace-empty-box,
-.workspace-loading-box {
+.workspace-empty-box {
   display: flex;
   flex-direction: column;
   align-items: center;

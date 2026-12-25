@@ -334,10 +334,10 @@ export default function ActionFunctions() {
         message={getWorkflowActionError(functions.error ?? permission.error ?? remove.error)} />}
       <ProTable<FunctionRow> className="daily-collection-table" size="small" rowKey="id" search={false}
         cardProps={false} toolBarRender={false} tableAlertRender={false} dataSource={functions.data ?? []}
-        loading={functions.isLoading} scroll={{ x: 760, y: 'var(--daily-collection-body-height)' }}
+        scroll={{ x: 760, y: 'var(--daily-collection-body-height)' }}
         rowSelection={allowed ? { selectedRowKeys: selected.map(row => row.id), preserveSelectedRowKeys: true,
           onChange: keys => setIds(keys.map(Number)) } : undefined}
-        {...dailyTableRefresh(functions.refetch, functions.isFetching, { defaultPageSize: 10, showSizeChanger: true })}
+        {...dailyTableRefresh(functions.refetch, functions.isFetching, { defaultPageSize: 10, showSizeChanger: true }, functions)}
         columns={[
           { title: '名称', dataIndex: 'name' },
           { title: '快捷执行', dataIndex: 'quick', width: 96, render: (_, row) => (

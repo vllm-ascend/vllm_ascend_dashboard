@@ -1031,12 +1031,12 @@ export default function ImageBuildMonitor() {
         size="small"
         title="监控目标"
         style={{ marginBottom: 20 }}
-        extra={<Button size="small" icon={<ReloadOutlined />} onClick={() => targetsQuery.refetch()}>刷新</Button>}
+        extra={<Button size="small" icon={<ReloadOutlined />} loading={targetsQuery.isRefetching} disabled={targetsQuery.isLoading} onClick={() => targetsQuery.refetch()}>刷新</Button>}
       >
         <Table
           rowKey="id"
           size="small"
-          loading={targetsQuery.isFetching}
+          loading={targetsQuery.isLoading}
           locale={{ emptyText: targetsQuery.isError ? '监控目标加载失败，请点击刷新' : '暂无监控目标' }}
           columns={targetColumns}
           dataSource={targets}
@@ -1126,14 +1126,14 @@ export default function ImageBuildMonitor() {
               }}
               options={Object.entries(STATUS_ZH).map(([value, label]) => ({ value, label }))}
             />
-            <Button size="small" icon={<ReloadOutlined />} onClick={() => alertsQuery.refetch()}>刷新</Button>
+            <Button size="small" icon={<ReloadOutlined />} loading={alertsQuery.isRefetching} disabled={alertsQuery.isLoading} onClick={() => alertsQuery.refetch()}>刷新</Button>
           </Space>
         }
       >
         <Table
           rowKey="id"
           size="small"
-          loading={alertsQuery.isFetching}
+          loading={alertsQuery.isLoading}
           locale={{ emptyText: alertsQuery.isError ? '告警列表加载失败，请点击刷新' : '暂无告警' }}
           columns={alertColumns}
           dataSource={alerts}

@@ -1,7 +1,8 @@
 import { responseErrorText } from '../utils/requestError'
 import { useEffect, useMemo, useState } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
-import { Alert, Button, Card, DatePicker, Descriptions, Empty, Form, Input, message, Modal, Radio, Select, Space, Spin, Tag, Typography } from 'antd'
+import { Alert, Button, Card, DatePicker, Descriptions, Empty, Form, Input, message, Modal, Radio, Select, Space, Tag, Typography } from 'antd'
+import { LoadingState } from '../components/LoadingFeedback'
 import { ArrowLeftOutlined, DownloadOutlined, GithubOutlined, ReloadOutlined, RobotOutlined } from '@ant-design/icons'
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
@@ -216,10 +217,7 @@ ${analysis.ai_summary_markdown}
   const renderAISummary = () => {
     if (regenerateAISummaryMutation.isPending) {
       return (
-        <div style={{ textAlign: 'center', padding: '48px 0' }}>
-          <Spin size="large" tip="正在调用 AI 生成 Commit 总结，预计需要 30-60 秒..." />
-          <div style={{ marginTop: 16, color: 'var(--text-tertiary)' }}>AI 正在分析 Commit 数据，请勿关闭页面</div>
-        </div>
+        <LoadingState label="AI 正在生成提交总结…" detail="通常需要 30–60 秒，请保持页面打开。" />
       )
     }
 

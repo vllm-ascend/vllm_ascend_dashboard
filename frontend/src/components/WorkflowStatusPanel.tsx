@@ -855,7 +855,8 @@ export default function WorkflowStatusPanel() {
                   <Button
                     size="small"
                     icon={<ReloadOutlined />}
-                    loading={branchCardsQuery.isFetching}
+                    loading={branchCardsQuery.isRefetching && !branchCardsQuery.isPlaceholderData}
+                    disabled={branchCardsQuery.isLoading || branchCardsQuery.isPlaceholderData}
                     onClick={() => void refetchBranchCards()}
                   >
                     刷新
@@ -980,6 +981,7 @@ export default function WorkflowStatusPanel() {
                 <RefreshLayout
                   refresh={() => refetchRuns()}
                   refreshing={runsQuery.isFetching}
+                  initialLoading={runsQuery.isLoading}
                   stale={runsQuery.isPlaceholderData}
                   table={(
                     <Table
@@ -1034,7 +1036,7 @@ export default function WorkflowStatusPanel() {
           {!(branchCardsQuery.isError && !branchCardsQuery.data) && (
             <WorkflowBranchCardsView
               data={branchCardsQuery.data}
-              loading={branchCardsQuery.isFetching}
+              loading={branchCardsQuery.isLoading || branchCardsQuery.isPlaceholderData}
               canOperateActions={canOperateActions}
               refreshingRunId={refreshingRunId}
               rerunningRunId={rerunningRunId}

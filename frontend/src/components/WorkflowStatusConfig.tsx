@@ -11,7 +11,6 @@ import {
   Modal,
   Select,
   Space,
-  Spin,
   Switch,
   Tabs,
   Tag,
@@ -23,6 +22,7 @@ import { ApiOutlined, DeleteOutlined, EditOutlined, PlusOutlined, ReloadOutlined
 import { ProTable, type ProColumns } from '@ant-design/pro-components'
 import DailyCasePage from '../pages/daily-pipeline/cases/DailyCasePage'
 import '../pages/daily-pipeline/trigger/Trigger.css'
+import { LoadingState } from './LoadingFeedback'
 import { useDailyRefreshFeedback } from '../pages/daily-pipeline/shared/useDailyRefreshFeedback'
 import { responseErrorText } from '../utils/requestError'
 import {
@@ -89,7 +89,7 @@ export default function WorkflowStatusConfig() {
 function ConfigPending({ error, retry }: { error: unknown; retry: () => void }) {
   const status = isAxiosError(error) ? error.response?.status : undefined
   return (
-    <div className="ci-config-pending" role="status">
+    <div className="ci-config-pending">
       {error ? (
         <Alert
           type="error"
@@ -97,7 +97,7 @@ function ConfigPending({ error, retry }: { error: unknown; retry: () => void }) 
           message={status === 404 ? '未找到配置接口（404），请检查后端版本' : '配置加载失败'}
           action={<Button size="small" onClick={retry}>重试</Button>}
         />
-      ) : <Spin delay={120} />}
+      ) : <LoadingState layout="inline" label="正在加载配置…" />}
     </div>
   )
 }
@@ -356,6 +356,7 @@ function GeneralPanel() {
             <Button
               className="daily-trigger-refresh"
               icon={<ReloadOutlined />}
+              loading={refreshFeedback.pending}
               onClick={() => void refreshFeedback.run()}
             >
               刷新
@@ -363,19 +364,17 @@ function GeneralPanel() {
           </Space>
         </Form.Item>
       </Form>
-      {generalBusy && (
-        <div className="daily-trigger-settings-mask" role="status" aria-label="正在加载配置">
-          <Spin />
-        </div>
-      )}
     </div>
   )
 }
+
+type RuleToggle = 'enabled' | 'participateAggregation' | 'trackFailures' | 'participateStats'
 
 function RulesPanel() {
   const navigate = useNavigate()
   const { query, saving, saveMutation } = useWatchConfig()
   const [selectedIds, setSelectedIds] = useState<string[]>([])
+  const [pendingSwitch, setPendingSwitch] = useState<{ id: string; field: RuleToggle } | null>(null)
   const [modal, holder] = Modal.useModal()
   const ready = useDeferredValue(true, false)
   const rulesConfig = query.data
@@ -404,42 +403,22 @@ function RulesPanel() {
     })
   }
 
-  const toggleRuleEnabled = (id: string, enabled: boolean) => {
-    saveMutation.mutate({
-      ...rulesConfig,
-      rules: rulesConfig.rules.map(item => (item.id === id ? { ...item, enabled } : item)),
-    })
-  }
-
-  const toggleRuleAggregation = (id: string, participateAggregation: boolean) => {
-    saveMutation.mutate({
-      ...rulesConfig,
-      rules: rulesConfig.rules.map(item => (item.id === id ? { ...item, participateAggregation } : item)),
-    })
-  }
-
-  const toggleRuleTrackFailures = (id: string, trackFailures: boolean) => {
-    saveMutation.mutate({
-      ...rulesConfig,
-      rules: rulesConfig.rules.map(item => (
-        item.id === id
-          ? { ...item, trackFailures, participateStats: trackFailures }
-          : item
-      )),
-    })
-  }
-
-  const toggleRuleParticipateStats = (id: string, participateStats: boolean) => {
-    saveMutation.mutate({
-      ...rulesConfig,
-      rules: rulesConfig.rules.map(item => (
-        item.id === id
-          ? { ...item, participateStats: item.trackFailures ? participateStats : false }
-          : item
-      )),
-    })
-  }
-
+  const toggleProps = (row: WorkflowWatchRule, field: RuleToggle, label: string) => ({
+    'aria-label': `${row.displayName || row.workflowFile} · ${label}`,
+    disabled: saving,
+    loading: saveMutation.isPending && pendingSwitch?.id === row.id && pendingSwitch.field === field,
+    onChange: (checked: boolean) => {
+      if (saving || (field === 'participateStats' && !row.trackFailures)) return
+      setPendingSwitch({ id: row.id, field })
+      const changes = field === 'trackFailures'
+        ? { trackFailures: checked, participateStats: checked }
+        : { [field]: checked }
+      saveMutation.mutate({
+        ...rulesConfig,
+        rules: rulesConfig.rules.map(item => (item.id === row.id ? { ...item, ...changes } : item)),
+      }, { onSettled: () => setPendingSwitch(null) })
+    },
+  })
   const columns: ProColumns<WorkflowWatchRule>[] = [
     {
       title: '展示名称',
@@ -608,8 +587,7 @@ function RulesPanel() {
         <Switch
           size="small"
           checked={Boolean(row.trackFailures)}
-          loading={saving}
-          onChange={(checked) => toggleRuleTrackFailures(row.id, checked)}
+          {...toggleProps(row, 'trackFailures', '失败追踪')}
         />
       ),
     },
@@ -622,8 +600,7 @@ function RulesPanel() {
           <Switch
             size="small"
             checked={row.participateStats ?? true}
-            loading={saving}
-            onChange={(checked) => toggleRuleParticipateStats(row.id, checked)}
+            {...toggleProps(row, 'participateStats', '参与统计')}
           />
         ) : (
           <Tooltip title="需先开启「失败追踪」">
@@ -642,8 +619,7 @@ function RulesPanel() {
         <Switch
           size="small"
           checked={Boolean(row.participateAggregation)}
-          loading={saving}
-          onChange={(checked) => toggleRuleAggregation(row.id, checked)}
+          {...toggleProps(row, 'participateAggregation', '参与聚合')}
         />
       ),
     },
@@ -655,8 +631,7 @@ function RulesPanel() {
         <Switch
           size="small"
           checked={row.enabled}
-          loading={saving}
-          onChange={(checked) => toggleRuleEnabled(row.id, checked)}
+          {...toggleProps(row, 'enabled', '启用')}
         />
       ),
     },
@@ -665,7 +640,7 @@ function RulesPanel() {
       valueType: 'option',
       width: 80,
       render: (_, row) => (
-        <Button type="link" size="small" icon={<EditOutlined />} onClick={() => openEdit(row)}>
+        <Button type="link" size="small" icon={<EditOutlined />} disabled={saving} onClick={() => openEdit(row)}>
           编辑
         </Button>
       ),
@@ -682,14 +657,13 @@ function RulesPanel() {
         rowKey="id"
         columns={columns}
         dataSource={rulesConfig.rules}
-        loading={saving}
         search={false}
         options={false}
         cardProps={false}
         tableAlertRender={false}
         headerTitle={(
           <Space className="daily-cases-actions" size={8}>
-            <Button type="primary" size="small" icon={<PlusOutlined />} onClick={openCreate}>
+            <Button type="primary" size="small" icon={<PlusOutlined />} disabled={saving} onClick={openCreate}>
               新增
             </Button>
             <Button
@@ -897,6 +871,7 @@ function AgentPanel() {
             <Button
               className="daily-trigger-refresh"
               icon={<ReloadOutlined />}
+              loading={agentRefreshFeedback.pending}
               onClick={() => void agentRefreshFeedback.run()}
             >
               刷新
@@ -904,11 +879,6 @@ function AgentPanel() {
           </Space>
         </Form.Item>
       </Form>
-      {agentBusy && (
-        <div className="daily-trigger-settings-mask" role="status" aria-label="正在加载分析模型配置">
-          <Spin />
-        </div>
-      )}
     </div>
   )
 }

@@ -223,7 +223,7 @@ export default function GitHubOperations() {
           current: page, pageSize, total: history.data?.total ?? 0, showSizeChanger: true,
           pageSizeOptions: [10, 20, 50, 100],
           onChange: (current, size) => { setPage(size === pageSize ? current : 1); setPageSize(size) },
-        })}
+        }, history)}
       />
     </Space>
   </DailyCasePage>

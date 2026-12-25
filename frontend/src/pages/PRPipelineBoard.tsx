@@ -2,6 +2,7 @@ import { responseErrorText } from '../utils/requestError'
 import { memo, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Card, Tabs, Table, Tag, Space, message, Spin, Typography, Avatar, Tooltip, Badge, Select, Input, Empty } from 'antd'
+import { LoadingRing, LoadingState } from '../components/LoadingFeedback'
 import { PullRequestOutlined, SyncOutlined, DashboardOutlined, AppstoreOutlined, UnorderedListOutlined, BarChartOutlined, TeamOutlined, ClockCircleOutlined, BranchesOutlined, CloseCircleOutlined, EditOutlined, InfoCircleOutlined, ArrowRightOutlined } from '@ant-design/icons'
 import * as hooks from '../hooks/usePRPipeline'
 import type { PullRequestResponse, PRPipelineContributor } from '../services/prPipeline'
@@ -224,7 +225,7 @@ const OverviewTab = memo(function OverviewTab({ period, onDrillDown, onSwitchTab
   const { data, isLoading } = hooks.usePRPipelineOverview(period)
   const palette = useChartPalette()
 
-  if (isLoading) return <div className="pr-state-center"><Spin /></div>
+  if (isLoading) return <LoadingState />
   if (!data) return <div className="pr-state-center"><Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="暂无数据" /></div>
 
   const stages = Object.entries(data.pipeline_stage_distribution ?? {})
@@ -534,7 +535,7 @@ const KanbanTab = memo(function KanbanTab({ onDrillDown }: Pick<PeriodTabProps, 
   const { data, isLoading } = hooks.usePRPipelineKanban(kanbanState, includeDraft, 20)
   const stageColor = (stage: string) => stageColorFromPalette(stage, palette)
 
-  if (isLoading) return <div className="pr-state-center"><Spin /></div>
+  if (isLoading) return <LoadingState />
 
   const handleCardClick = (prNumber: number) => {
     navigate(`/pr-pipeline/${prNumber}`)
@@ -1004,7 +1005,7 @@ const MetricsTab = memo(function MetricsTab({ period, onDrillDown }: PeriodTabPr
   const { data, isLoading } = hooks.usePRPipelineMetrics(period)
   const palette = useChartPalette()
 
-  if (isLoading) return <div className="pr-state-center"><Spin /></div>
+  if (isLoading) return <LoadingState />
   if (!data) return <div className="pr-state-center"><Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="暂无数据" /></div>
 
   const metricRows = [
@@ -1413,7 +1414,7 @@ const SyncButton = memo(function SyncButton({ daysBack }: { daysBack: number }) 
 
   return (
     <GlassAction
-      icon={<SyncOutlined spin={isSyncing} />}
+      icon={isSyncing ? <LoadingRing /> : <SyncOutlined />}
       aria-busy={isSyncing}
       disabled={isSyncing}
       onClick={handleSync}
@@ -1427,7 +1428,7 @@ const SyncButton = memo(function SyncButton({ daysBack }: { daysBack: number }) 
 // only defers their first mount and never clears filters on a return visit.
 function DeferredPanel({ children }: { children: ReactNode }) {
   const ready = useDeferredValue(true, false)
-  return ready ? children : <div className="pr-state-center"><Spin delay={120} /></div>
+  return ready ? children : <LoadingState />
 }
 
 const PRPipelineBoard = () => {

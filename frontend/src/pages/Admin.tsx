@@ -1,5 +1,6 @@
 import type { TabsProps } from 'antd'
-import { Card, Spin, Tabs } from 'antd'
+import { Card, Tabs } from 'antd'
+import { LoadingState } from '../components/LoadingFeedback'
 import { useHasAdminRole, useHasSuperAdminRole } from '../hooks/useRoles'
 import UserManagement from './UserManagement'
 import SystemConfig from './SystemConfig'
@@ -15,22 +16,7 @@ function Admin() {
 
   // 如果还没有加载完用户信息，显示加载中
   if (hasAdminRole === undefined) {
-    return (
-      <div
-        style={{
-          display: 'flex',
-          flexDirection: 'column',
-          alignItems: 'center',
-          justifyContent: 'center',
-          minHeight: 240,
-          padding: 24,
-          gap: 12,
-        }}
-      >
-        <Spin />
-        <div style={{ color: 'var(--text-secondary)' }}>加载中...</div>
-      </div>
-    )
+    return <LoadingState label="正在验证权限…" />
   }
 
   // 如果没有权限，显示错误提示
