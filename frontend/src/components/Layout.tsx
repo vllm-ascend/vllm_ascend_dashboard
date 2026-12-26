@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { memo, startTransition, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { memo, startTransition, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useOptimistic, useRef, useState } from 'react'
 import { Outlet, useLocation, useNavigate, useNavigationType } from 'react-router-dom'
 import {
   App as AntdApp,
@@ -30,9 +30,11 @@ import { LoadingState } from './LoadingFeedback'
 import {
   getDrawerItems,
   getFirstLeafPath,
+  getMenuDestination,
   getNavigation,
   getPageContext,
   getSectionMenu,
+  getSectionTarget,
   type NavItem,
 } from './navigation'
 import type { MenuProps } from 'antd'
@@ -171,17 +173,60 @@ const PageContent = memo(function PageContent({
           <Breadcrumb items={breadcrumbItems} />
         </div>
       )}
-      <ErrorBoundary key={page.key} resetKey={pathname} compact onGoHome={handleGoHome}>
+      {/* Keep the revealed Suspense boundary while a new page chunk loads. */}
+      <ErrorBoundary resetKey={pathname} compact onGoHome={handleGoHome}>
         <Suspense fallback={<LoadingState layout="page" />}>
-          <Outlet />
+          <Outlet key={page.key} />
         </Suspense>
       </ErrorBoundary>
     </div>
   )
 })
 
+// Highlight the clicked tab without rendering a new sidebar around the old page.
+const TopSectionNav = memo(function TopSectionNav({ sections, activeKey, resolveTarget, onNavigate }: {
+  sections: NavItem[]
+  activeKey: string
+  resolveTarget: (section: NavItem) => string | undefined
+  onNavigate: (target: string) => void
+}) {
+  const [selected, select] = useOptimistic(activeKey)
+
+  function handleClick(section: NavItem) {
+    if (section.key === selected) return
+    const target = resolveTarget(section)
+    if (!target) return
+    startTransition(() => {
+      select(section.key!)
+      onNavigate(target)
+    })
+  }
+
+  return (
+    <nav className="app-top-nav" aria-label="一级模块导航">
+      {sections.map(section => {
+        const active = section.key === selected
+        return (
+          <button
+            key={section.key}
+            type="button"
+            className={active ? 'app-top-nav-item is-active' : 'app-top-nav-item'}
+            aria-current={active ? 'page' : undefined}
+            onPointerEnter={() => preloadRoute(resolveTarget(section))}
+            onFocus={() => preloadRoute(resolveTarget(section))}
+            onClick={() => handleClick(section)}
+          >
+            {section.icon && <span className="app-top-nav-icon" aria-hidden>{section.icon}</span>}
+            <span>{section.name}</span>
+          </button>
+        )
+      })}
+    </nav>
+  )
+})
+
 // Opening a submenu should update the menu, not the entire ProLayout and outlet.
-const SectionMenu = memo(function SectionMenu({ items, selectedKey, parentsKey, parents, collapsed, ...props }: {
+const SectionMenu = memo(function SectionMenu({ items, selectedKey, parentsKey, parents, collapsed, onClick, ...props }: {
   items: NavItem[]
   selectedKey: string
   parentsKey: string
@@ -190,7 +235,8 @@ const SectionMenu = memo(function SectionMenu({ items, selectedKey, parentsKey, 
 } & Pick<MenuProps, 'theme' | 'onClick'>) {
   const [openKeys, setOpenKeys] = useState(parents)
   const menuItems = useMemo(() => attachMenuPreload(getDrawerItems(items, false)), [items])
-  const selectedKeys = useMemo(() => [selectedKey], [selectedKey])
+  const [selected, select] = useOptimistic(selectedKey)
+  const selectedKeys = useMemo(() => [selected], [selected])
 
   useEffect(() => {
     if (!parents.length) return
@@ -209,6 +255,10 @@ const SectionMenu = memo(function SectionMenu({ items, selectedKey, parentsKey, 
       inlineCollapsed={collapsed}
       items={menuItems}
       selectedKeys={selectedKeys}
+      onClick={info => startTransition(() => {
+        select(info.key)
+        onClick?.(info)
+      })}
       expandIcon={submenuChevron}
       openKeys={collapsed ? undefined : openKeys}
       onOpenChange={collapsed ? undefined : setOpenKeys}
@@ -257,34 +307,21 @@ function Workspace({
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
   const [drawerOpenedOnce, setDrawerOpenedOnce] = useState(false)
   const [collapsed, setCollapsed] = useState(() => localStorage.getItem('navigation_collapsed') === 'true')
-  const [pendingPath, setPendingPath] = useState<string | null>(null)
   const navigate = useNavigate()
   const queryClient = useQueryClient()
   const location = useLocation()
   const navigationType = useNavigationType()
-  const previousPath = useRef(location.pathname)
-  const previousLocationKey = useRef(location.key)
-  const currentPathnameRef = useRef(location.pathname)
-  currentPathnameRef.current = location.pathname
+  // Ant Menu can call a handler from a render that is still suspended.
+  // Keep the full URL of the page actually on screen until commit.
+  const committedLocation = useRef(location)
 
   useLayoutEffect(() => {
-    const changedPage = previousPath.current !== location.pathname
-    const changedLocation = previousLocationKey.current !== location.key
-    previousPath.current = location.pathname
-    previousLocationKey.current = location.key
-    if (changedPage || changedLocation) {
-      setPendingPath(prev => (prev === null ? prev : null))
-    }
+    const changedPage = committedLocation.current.pathname !== location.pathname
+    committedLocation.current = location
     if (changedPage && navigationType !== 'POP' && !location.hash) {
       window.scrollTo({ top: 0, behavior: 'instant' })
     }
-  }, [location.pathname, location.key, location.hash, navigationType])
-
-  useEffect(() => {
-    if (!pendingPath) return
-    const timer = window.setTimeout(() => setPendingPath(null), 2000)
-    return () => window.clearTimeout(timer)
-  }, [pendingPath])
+  }, [location, navigationType])
 
   const { data: currentUser } = useCurrentUser()
   const { data: githubOAuthStatus } = useQuery({
@@ -306,21 +343,16 @@ function Workspace({
     [navigation],
   )
   const page = useMemo(() => getPageContext(navigation, location.pathname), [navigation, location.pathname])
-  // Reflect the clicked destination immediately in the top nav and sidebar while the route transition commits.
-  const navPage = useMemo(
-    () => (pendingPath ? getPageContext(navigation, pendingPath) : page),
-    [navigation, page, pendingPath],
-  )
   const activeSection = useMemo(
-    () => navigation.find(item => item.key === navPage.sectionKey),
-    [navigation, navPage.sectionKey],
+    () => navigation.find(item => item.key === page.sectionKey),
+    [navigation, page.sectionKey],
   )
   const sectionMenu = useMemo(
-    () => getSectionMenu(navigation, navPage.sectionKey),
-    [navigation, navPage.sectionKey],
+    () => getSectionMenu(navigation, page.sectionKey),
+    [navigation, page.sectionKey],
   )
   const hasSider = sectionMenu.length > 0
-  const navParentsKey = navPage.parents.join('|')
+  const navParentsKey = page.parents.join('|')
 
   // Remember the last visited route inside each top-level domain during the session.
   const lastPathBySection = useRef<Record<string, string>>({})
@@ -351,14 +383,8 @@ function Workspace({
   )
 
   const navigateSmooth = useCallback((target: string) => {
-    const normalizedTargetPath = target.split(/[?#]/)[0] || '/'
-    preloadRoute(normalizedTargetPath)
-    if (normalizedTargetPath !== currentPathnameRef.current) {
-      setPendingPath(normalizedTargetPath)
-    }
-    startTransition(() => {
-      navigate(target)
-    })
+    preloadRoute(target)
+    navigate(target)
   }, [navigate])
 
   const handleLogout = useCallback(async () => {
@@ -483,29 +509,23 @@ function Workspace({
 
   const handleNavigate = useCallback<NonNullable<MenuProps['onClick']>>(({ key }) => {
     setMobileMenuOpen(false)
-    const normalizedCurrent = currentPathnameRef.current.replace(/\/+$/, '') || '/'
+    const current = committedLocation.current
+    const target = getMenuDestination(key, current, window.location.pathname)
+    if (target) {
+      navigateSmooth(target)
+      return
+    }
     const queryNames = dailyMenuQueries[key]
-    if (queryNames && key === normalizedCurrent) {
+    if (queryNames && key === normalizeCommandPath(current.pathname)) {
       for (const name of queryNames) {
         void queryClient.refetchQueries({ queryKey: ['daily-pipeline', name], type: 'active' })
       }
-      return
     }
-    if (key === normalizedCurrent) return
-    navigateSmooth(key)
   }, [navigateSmooth, queryClient])
 
   const resolveSectionTarget = useCallback((section: NavItem) => {
-    const sectionKey = section.key!
-    return lastPathBySection.current[sectionKey] || getFirstLeafPath(section)
+    return getSectionTarget(section, lastPathBySection.current[section.key!])
   }, [])
-
-  const handleSectionClick = useCallback((section: NavItem) => {
-    const sectionKey = section.key!
-    if (sectionKey === navPage.sectionKey) return
-    const target = resolveSectionTarget(section)
-    if (target) navigateSmooth(target)
-  }, [navPage.sectionKey, navigateSmooth, resolveSectionTarget])
 
   const proLocation = useMemo(() => ({ pathname: location.pathname }), [location.pathname])
   const menuDataRender = useCallback(() => sectionMenu, [sectionMenu])
@@ -530,18 +550,18 @@ function Workspace({
     () => (
       <nav className="app-nav" aria-label={activeSection?.name || '子导航'}>
         <SectionMenu
-          key={navPage.sectionKey}
+          key={page.sectionKey}
           items={sectionMenu}
-          selectedKey={navPage.key}
+          selectedKey={page.key}
           parentsKey={navParentsKey}
-          parents={navPage.parents}
+          parents={page.parents}
           collapsed={collapsed}
           theme={menuTheme}
           onClick={handleNavigate}
         />
       </nav>
     ),
-    [activeSection?.name, collapsed, handleNavigate, menuTheme, navPage.key, navPage.parents, navPage.sectionKey, navParentsKey, sectionMenu],
+    [activeSection?.name, collapsed, handleNavigate, menuTheme, page.key, page.parents, page.sectionKey, navParentsKey, sectionMenu],
   )
 
   const menuFooterRender = useCallback(
@@ -612,29 +632,12 @@ function Workspace({
               <BrandMark title="vLLM Ascend" />
             </button>
             <span className="app-header-divider" aria-hidden />
-            <nav className="app-top-nav" aria-label="一级模块导航">
-              {navigation.map(section => {
-                const active = section.key === navPage.sectionKey
-                return (
-                  <button
-                    key={section.key}
-                    type="button"
-                    className={active ? 'app-top-nav-item is-active' : 'app-top-nav-item'}
-                    aria-current={active ? 'page' : undefined}
-                    onMouseEnter={() => preloadRoute(resolveSectionTarget(section))}
-                    onFocus={() => preloadRoute(resolveSectionTarget(section))}
-                    onClick={() => handleSectionClick(section)}
-                  >
-                    {section.icon && (
-                      <span className="app-top-nav-icon" aria-hidden>
-                        {section.icon}
-                      </span>
-                    )}
-                    <span>{section.name}</span>
-                  </button>
-                )
-              })}
-            </nav>
+            <TopSectionNav
+              sections={navigation}
+              activeKey={page.sectionKey}
+              resolveTarget={resolveSectionTarget}
+              onNavigate={navigateSmooth}
+            />
           </div>
 
           <Space className="app-header-actions" size={8}>
@@ -719,7 +722,7 @@ function Workspace({
 
       <CommandPalette
         navigation={navigation}
-        currentPath={navPage.key}
+        currentPath={page.key}
         navTheme={settings.navTheme}
         isShortcutsHome={isShortcutsHome}
         onNavigate={navigateSmooth}

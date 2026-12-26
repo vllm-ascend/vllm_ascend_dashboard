@@ -1,15 +1,43 @@
 import { describe, expect, it } from 'vitest'
+import { appUrl } from '../utils/basePath'
 import {
   filterNavigationItems,
   getDrawerItems,
   getFirstLeafPath,
+  getMenuDestination,
   getNavigation,
   getPageContext,
   getSectionMenu,
+  getSectionTarget,
   type NavItem,
 } from './navigation'
 
 describe('workspace navigation', () => {
+  const current = { pathname: '/admin/system', search: '?panel=info', hash: '#sync' }
+
+  it('keeps the latest click and the original URL when returning during a lazy navigation', () => {
+    expect(getMenuDestination('/admin/system', current, appUrl('/admin/notifications')))
+      .toBe('/admin/system?panel=info#sync')
+  })
+
+  it('does not push a second copy of the pending or active page', () => {
+    expect(getMenuDestination('/admin/notifications', current, appUrl('/admin/notifications/'))).toBeUndefined()
+    expect(getMenuDestination('/admin/system', current, appUrl('/admin/system'))).toBeUndefined()
+  })
+
+  it('uses the new menu target when another page is still loading', () => {
+    expect(getMenuDestination('/admin/users', current, appUrl('/admin/notifications'))).toBe('/admin/users')
+  })
+
+  it('only restores destinations that still belong to the role-filtered section', () => {
+    const admin = getNavigation('admin').find(item => item.key === 'management')!
+    expect(getSectionTarget(admin, '/admin/system?panel=info')).toBe('/admin/users/permissions')
+    expect(getSectionTarget(admin, '/admin/notifications?tab=email')).toBe('/admin/notifications?tab=email')
+    const delivery = getNavigation('user').find(item => item.key === 'delivery')!
+    expect(getSectionTarget(delivery, '/ci/runs/42?mode=detail')).toBe('/ci/runs/42?mode=detail')
+    expect(getSectionTarget(delivery, '/contributor-board')).toBe('/project')
+  })
+
   it('uses the same role-filtered entries in the sidebar and the drawer', () => {
     for (const role of ['user', 'admin', 'super_admin']) {
       const items = getNavigation(role)

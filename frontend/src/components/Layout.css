@@ -152,6 +152,10 @@ html {
   background: var(--surface-hover);
 }
 
+.app-top-nav-item:is(:active, .is-active) {
+  transition-duration: 0s;
+}
+
 .app-top-nav-item.is-active {
   color: var(--brand-text, var(--brand-700));
   font-weight: 600;
@@ -403,6 +407,46 @@ html {
   background: transparent;
 }
 
+/* Leave a single gap between rows even when Ant hides the submenu. */
+.app-nav .ant-menu-inline .ant-menu-submenu-inline > .ant-menu-submenu-title {
+  margin-block-end: 0;
+}
+
+:is(.app-nav, .app-mobile-drawer) .ant-menu-submenu-inline {
+  --submenu-duration: 220ms;
+  --submenu-ease: cubic-bezier(0.28, 0.42, 0.24, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :is(.app-nav, .app-mobile-drawer) .ant-menu-submenu-inline {
+    --submenu-duration: 165ms;
+  }
+}
+
+:is(.app-nav, .app-mobile-drawer) .ant-menu-submenu-inline > .ant-menu-sub.ant-menu-inline.ant-motion-collapse {
+  transition: height var(--submenu-duration) var(--submenu-ease), opacity 120ms ease-out !important;
+}
+
+/* Follow the open state directly so a reversal continues from the current
+   height. Other browsers keep Ant's measured pixel heights. */
+@supports (interpolate-size: allow-keywords) {
+  :is(.app-nav, .app-mobile-drawer) .ant-menu-submenu-inline > .ant-menu-sub.ant-menu-inline.ant-motion-collapse {
+    interpolate-size: allow-keywords;
+    height: 0 !important;
+    opacity: 0 !important;
+  }
+
+  :is(.app-nav, .app-mobile-drawer) .ant-menu-submenu-inline.ant-menu-submenu-open > .ant-menu-sub.ant-menu-inline.ant-motion-collapse {
+    height: auto !important;
+    opacity: 1 !important;
+
+    @starting-style {
+      height: 0 !important;
+      opacity: 0 !important;
+    }
+  }
+}
+
 :is(.app-nav, .app-mobile-drawer) .ant-menu-sub.ant-menu-inline > .ant-menu-item {
   margin-inline: var(--submenu-indent, 28px) 0;
   width: calc(100% - var(--submenu-indent, 28px));
@@ -412,16 +456,17 @@ html {
   font-size: var(--fs-table, 13px);
 }
 
-.app-submenu-chevron.anticon {
+:is(.app-nav, .app-mobile-drawer) .ant-menu-submenu-title > .app-submenu-chevron.anticon {
   position: absolute;
   inset: 50% 12px auto auto;
+  justify-content: center;
   transform: translateY(-50%);
   font-size: 10px !important;
   color: var(--text-tertiary);
-  transition: color var(--motion-fast, 120ms) ease;
+  transition: transform var(--submenu-duration) var(--submenu-ease), color var(--motion-fast, 120ms) ease;
 }
 
-.ant-menu-submenu-open > .ant-menu-submenu-title > .app-submenu-chevron {
+:is(.app-nav, .app-mobile-drawer) .ant-menu-submenu-open > .ant-menu-submenu-title > .app-submenu-chevron.anticon {
   transform: translateY(-50%) rotate(90deg);
 }
 
@@ -621,10 +666,6 @@ html {
 @media (prefers-reduced-motion: no-preference) {
   .skip-link {
     transition: transform var(--motion-base, 160ms) var(--ease-out, cubic-bezier(0.2, 0.8, 0.2, 1));
-  }
-
-  .app-submenu-chevron.anticon {
-    transition: transform var(--motion-base, 160ms) var(--ease-out, cubic-bezier(0.2, 0.8, 0.2, 1)), color var(--motion-fast, 120ms) ease;
   }
 
   .app-nav > .ant-menu-inline > .ant-menu-item > .ant-menu-title-content,
