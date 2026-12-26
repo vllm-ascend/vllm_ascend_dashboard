@@ -35,6 +35,7 @@ function Login() {
     retry: false,
   })
   const githubEnabled = Boolean(githubOAuthQuery.data?.enabled)
+  const registerOnly = !githubOAuthQuery.isPending && !githubEnabled
 
   useEffect(() => {
     if (status !== 'success') return
@@ -113,24 +114,32 @@ function Login() {
           </AuthSubmit>
         </Form.Item>
       </Form>
-      {githubEnabled && (
-        <>
+      <div className="login-options">
+        {!registerOnly && (
           <div className="login-oauth-divider" role="separator" aria-label="其他登录方式">
             <span>或</span>
           </div>
+        )}
+        {githubOAuthQuery.isPending && (
+          <div className="login-option-placeholder" role="status" aria-label="正在加载其他登录方式" />
+        )}
+        {githubEnabled && (
           <button
             type="button"
-            className="login-github-button"
+            className="login-secondary-button login-github-button"
             disabled={githubPending || status !== 'idle'}
             onClick={() => void handleGitHubLogin()}
           >
             <GithubOutlined aria-hidden="true" />
             <span>{githubPending ? '正在跳转 GitHub…' : '使用 GitHub 账号登录'}</span>
           </button>
-        </>
-      )}
-      <div className="login-register-row">
-        还没有账号？<Link to="/register" state={{ from: destination }}>注册账号</Link>
+        )}
+        <div className={registerOnly ? 'login-register-option' : 'login-register-row'}>
+          <span className={registerOnly ? 'login-oauth-divider' : undefined}>还没有账号？</span>
+          <Link className={registerOnly ? 'login-secondary-button' : undefined} to="/register" state={{ from: destination }}>
+            注册账号
+          </Link>
+        </div>
       </div>
     </AuthShell>
   )

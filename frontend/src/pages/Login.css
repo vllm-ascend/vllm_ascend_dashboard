@@ -49,6 +49,7 @@
 
 .login-card .brand-logo-image {
   width: min(216px, 80%);
+  aspect-ratio: 428 / 73;
   margin: 0 auto 14px;
 }
 
@@ -160,11 +161,24 @@
 .login-register-row a { color: var(--brand-text); font-weight: 500; text-decoration: none; }
 .login-register-row a:hover { color: var(--brand-600); text-decoration: underline; }
 
+/* Keep the divider, sign-in control and registration line stable during the OAuth check. */
+.login-options {
+  display: grid;
+  grid-template-rows: minmax(48px, auto) var(--control-height) minmax(38px, auto);
+}
+.login-register-option {
+  grid-row: 1 / -1;
+  align-self: center;
+}
+.login-option-placeholder {
+  border-radius: var(--radius-md);
+  background: var(--surface-subtle);
+}
 .login-oauth-divider {
   display: flex;
   align-items: center;
   gap: 12px;
-  margin: 16px 0 14px;
+  margin: 14px 0;
   color: var(--text-tertiary);
   font-size: 13px;
 }
@@ -176,7 +190,7 @@
   background: var(--hairline, var(--border-subtle));
 }
 
-.login-github-button {
+.login-secondary-button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -191,21 +205,24 @@
   font: inherit;
   font-size: 15px;
   font-weight: 500;
+  text-decoration: none;
   box-shadow: var(--control-shadow, none);
   transition: border-color var(--motion-fast) ease, background-color var(--motion-fast) ease, color var(--motion-fast) ease, opacity var(--motion-fast) ease;
 }
-.login-github-button:hover:not(:disabled) {
+.login-secondary-button:hover:not(:disabled) {
   border-color: var(--control-border-hover);
   background: var(--control-surface-hover, var(--surface-hover));
+  color: var(--text-primary);
+  text-decoration: none;
 }
-.login-github-button:active:not(:disabled) {
+.login-secondary-button:active:not(:disabled) {
   background: var(--surface-active, var(--surface-subtle));
 }
 .login-github-button:disabled {
   cursor: wait;
   opacity: 0.68;
 }
-.login-github-button:focus-visible {
+.login-secondary-button:focus-visible {
   outline: 2px solid var(--focus-ring);
   outline-offset: 2px;
 }
