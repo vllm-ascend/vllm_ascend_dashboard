@@ -1,4 +1,4 @@
-import { useQueryClient } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { memo, startTransition, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Outlet, useLocation, useNavigate, useNavigationType } from 'react-router-dom'
 import {
@@ -16,6 +16,7 @@ import {
 import {
   AlertOutlined,
   DownOutlined,
+  GithubOutlined,
   LockOutlined,
   LogoutOutlined,
   MenuFoldOutlined,
@@ -35,7 +36,13 @@ import {
   type NavItem,
 } from './navigation'
 import type { MenuProps } from 'antd'
-import { logout } from '../services/auth'
+import {
+  authorizeGitHubBind,
+  getGitHubOAuthStatus,
+  logout,
+  unbindGitHubAccount,
+} from '../services/auth'
+import { responseErrorText } from '../utils/requestError'
 import { useCurrentUser } from '../hooks/useCurrentUser'
 import { preloadRoute } from '../utils/routePreload'
 import { appUrl } from '../utils/basePath'
@@ -48,6 +55,7 @@ import {
   flattenNavigationCommands,
   isApplePlatform,
   normalizeCommandPath,
+  openAppearanceSettings,
   openCommandPalette,
   recordRecentPath,
 } from './commandShortcuts'
@@ -111,38 +119,54 @@ const PageContent = memo(function PageContent({
   navigation: NavItem[]
   onNavigate: (target: string) => void
 }) {
+  const showBreadcrumb = page.key !== '/' && page.isDetail
+
   const breadcrumbItems = useMemo(() => {
+    if (!showBreadcrumb) return []
     const ancestorKeys = [page.sectionKey, ...page.parents]
     const normalizedCurrent = pathname.replace(/\/+$/, '') || '/'
     return page.titles.map((title, index) => {
       const isLast = index === page.titles.length - 1
-      if (isLast) return { title }
+      if (isLast) {
+        return { title: <span aria-current="page">{title}</span> }
+      }
       const ancestorKey = ancestorKeys[index]
       const node = ancestorKey ? findNavItemByKey(navigation, ancestorKey) : undefined
-      const targetPath = node?.path ?? (node ? getFirstLeafPath(node) : undefined)
+      const targetPath = node ? getFirstLeafPath(node) : undefined
       if (!targetPath) return { title }
       const normalizedTarget = targetPath.replace(/\/+$/, '') || '/'
+      if (normalizedTarget === normalizedCurrent) return { title }
       return {
-        title,
-        href: appUrl(targetPath),
-        onClick: (event: React.MouseEvent<HTMLAnchorElement | HTMLSpanElement>) => {
-          if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) {
-            return
-          }
-          event.preventDefault()
-          if (normalizedTarget !== normalizedCurrent) {
-            onNavigate(targetPath)
-          }
-        },
+        title: (
+          <a
+            href={appUrl(targetPath)}
+            className="page-context-link"
+            onMouseEnter={() => preloadRoute(targetPath)}
+            onFocus={() => preloadRoute(targetPath)}
+            onClick={event => {
+              if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) {
+                return
+              }
+              event.preventDefault()
+              onNavigate(targetPath)
+            }}
+          >
+            {title}
+          </a>
+        ),
       }
     })
-  }, [navigation, onNavigate, page.parents, page.sectionKey, page.titles, pathname])
+  }, [navigation, onNavigate, page.parents, page.sectionKey, page.titles, pathname, showBreadcrumb])
 
   const handleGoHome = useCallback(() => onNavigate('/'), [onNavigate])
 
   return (
-    <div id="main-content" className="app-content" tabIndex={-1}>
-      {page.key !== '/' && (
+    <div
+      id="main-content"
+      className={showBreadcrumb ? 'app-content app-content--with-context' : 'app-content'}
+      tabIndex={-1}
+    >
+      {showBreadcrumb && (
         <div className="page-context">
           <Breadcrumb items={breadcrumbItems} />
         </div>
@@ -203,18 +227,32 @@ const dailyMenuQueries: Record<string, readonly string[]> = {
 
 function Layout() {
   const [settings, setSettings] = useAppearance()
-  const theme = useMemo(() => workspaceTheme(settings), [settings])
+  const { navTheme, colorPrimary } = settings
+  const theme = useMemo(
+    () => workspaceTheme({ navTheme, colorPrimary }),
+    [navTheme, colorPrimary],
+  )
+  const handleToggleTheme = useCallback(() => {
+    setSettings(prev => ({
+      ...prev,
+      navTheme: prev.navTheme === 'realDark' ? 'light' : 'realDark',
+    }))
+  }, [setSettings])
   return (
     <ConfigProvider theme={theme}>
       <AntdApp component={false}>
-        <Workspace settings={settings} onChange={setSettings} />
+        <Workspace settings={settings} onChange={setSettings} onToggleTheme={handleToggleTheme} />
       </AntdApp>
     </ConfigProvider>
   )
 }
 
-function Workspace({ settings, onChange }: React.ComponentProps<typeof AppearanceSettings>) {
-  const { message: appMessage } = AntdApp.useApp()
+function Workspace({
+  settings,
+  onChange,
+  onToggleTheme,
+}: React.ComponentProps<typeof AppearanceSettings> & { onToggleTheme: () => void }) {
+  const { message: appMessage, modal: appModal } = AntdApp.useApp()
   const [changePasswordModalOpen, setChangePasswordModalOpen] = useState(false)
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
   const [drawerOpenedOnce, setDrawerOpenedOnce] = useState(false)
@@ -226,6 +264,8 @@ function Workspace({ settings, onChange }: React.ComponentProps<typeof Appearanc
   const navigationType = useNavigationType()
   const previousPath = useRef(location.pathname)
   const previousLocationKey = useRef(location.key)
+  const currentPathnameRef = useRef(location.pathname)
+  currentPathnameRef.current = location.pathname
 
   useLayoutEffect(() => {
     const changedPage = previousPath.current !== location.pathname
@@ -233,7 +273,7 @@ function Workspace({ settings, onChange }: React.ComponentProps<typeof Appearanc
     previousPath.current = location.pathname
     previousLocationKey.current = location.key
     if (changedPage || changedLocation) {
-      setPendingPath(null)
+      setPendingPath(prev => (prev === null ? prev : null))
     }
     if (changedPage && navigationType !== 'POP' && !location.hash) {
       window.scrollTo({ top: 0, behavior: 'instant' })
@@ -247,6 +287,13 @@ function Workspace({ settings, onChange }: React.ComponentProps<typeof Appearanc
   }, [pendingPath])
 
   const { data: currentUser } = useCurrentUser()
+  const { data: githubOAuthStatus } = useQuery({
+    queryKey: ['github-oauth-status'],
+    queryFn: getGitHubOAuthStatus,
+    staleTime: 5 * 60 * 1000,
+    retry: false,
+  })
+  const githubOAuthEnabled = Boolean(githubOAuthStatus?.enabled)
 
   useEffect(() => {
     localStorage.setItem('navigation_collapsed', String(collapsed))
@@ -278,6 +325,7 @@ function Workspace({ settings, onChange }: React.ComponentProps<typeof Appearanc
   // Remember the last visited route inside each top-level domain during the session.
   const lastPathBySection = useRef<Record<string, string>>({})
   useEffect(() => {
+    if (page.sectionKey === '/' && location.pathname !== '/') return
     lastPathBySection.current[page.sectionKey] = `${location.pathname}${location.search}`
   }, [page.sectionKey, location.pathname, location.search])
 
@@ -297,16 +345,21 @@ function Workspace({ settings, onChange }: React.ComponentProps<typeof Appearanc
 
   const shortcutHint = useMemo(() => (isApplePlatform() ? '⌘K' : 'Ctrl K'), [])
 
+  const isShortcutsHome = useMemo(
+    () => location.pathname === '/' && new URLSearchParams(location.search).get('view') === 'shortcuts',
+    [location.pathname, location.search],
+  )
+
   const navigateSmooth = useCallback((target: string) => {
     const normalizedTargetPath = target.split(/[?#]/)[0] || '/'
     preloadRoute(normalizedTargetPath)
-    if (normalizedTargetPath !== location.pathname) {
+    if (normalizedTargetPath !== currentPathnameRef.current) {
       setPendingPath(normalizedTargetPath)
     }
     startTransition(() => {
       navigate(target)
     })
-  }, [location.pathname, navigate])
+  }, [navigate])
 
   const handleLogout = useCallback(async () => {
     try {
@@ -323,16 +376,84 @@ function Workspace({ settings, onChange }: React.ComponentProps<typeof Appearanc
     }
   }, [appMessage, navigate, queryClient])
 
-  const userMenuItems: MenuProps['items'] = useMemo(() => [
-    {
-      key: 'change-password',
-      icon: <LockOutlined />,
-      label: '修改密码',
-      onClick: () => setChangePasswordModalOpen(true),
-    },
-    { type: 'divider' },
-    { key: 'logout', icon: <LogoutOutlined />, label: '退出登录', onClick: () => void handleLogout() },
-  ], [handleLogout])
+  const handleBindGitHub = useCallback(async () => {
+    try {
+      const redirectUri = `${window.location.origin}/auth/github/callback`
+      const { authorize_url } = await authorizeGitHubBind({
+        redirect_uri: redirectUri,
+        next_path: `${window.location.pathname}${window.location.search}`,
+      })
+      window.location.assign(authorize_url)
+    } catch (error) {
+      appMessage.error(responseErrorText(error) || '发起 GitHub 绑定失败')
+    }
+  }, [appMessage])
+
+  const handleUnbindGitHub = useCallback(() => {
+    const ghLogin = currentUser?.github_login
+    if (currentUser?.has_password === false) {
+      appMessage.warning('当前账号尚未设置本地密码，请先设置本地密码后再解绑 GitHub')
+      setChangePasswordModalOpen(true)
+      return
+    }
+    appModal.confirm({
+      title: `解绑 GitHub 账号${ghLogin ? ` @${ghLogin}` : ''}？`,
+      content: '解绑后将无法再通过该 GitHub 账号快捷登录，可随时重新绑定。',
+      okText: '确认解绑',
+      okButtonProps: { danger: true },
+      cancelText: '取消',
+      onOk: async () => {
+        try {
+          await unbindGitHubAccount()
+          await queryClient.invalidateQueries({ queryKey: ['current-user'] })
+          await queryClient.invalidateQueries({ queryKey: ['users'] })
+          appMessage.success('已成功解绑 GitHub 账号')
+        } catch (error) {
+          appMessage.error(responseErrorText(error) || '解绑 GitHub 失败')
+        }
+      },
+    })
+  }, [appMessage, appModal, currentUser?.github_login, currentUser?.has_password, queryClient])
+
+  const userMenuItems: MenuProps['items'] = useMemo(() => {
+    const items: MenuProps['items'] = [
+      {
+        key: 'change-password',
+        icon: <LockOutlined />,
+        label: currentUser?.has_password === false ? '设置本地密码' : '修改密码',
+        onClick: () => setChangePasswordModalOpen(true),
+      },
+    ]
+    if (currentUser?.github_login) {
+      items.push({
+        key: 'unbind-github',
+        icon: <GithubOutlined />,
+        label: `解绑 GitHub (@${currentUser.github_login})`,
+        onClick: handleUnbindGitHub,
+      })
+    } else if (githubOAuthEnabled) {
+      items.push({
+        key: 'bind-github',
+        icon: <GithubOutlined />,
+        label: '绑定 GitHub 账号',
+        onClick: () => void handleBindGitHub(),
+      })
+    }
+    items.push(
+      { type: 'divider' },
+      { key: 'logout', icon: <LogoutOutlined />, label: '退出登录', onClick: () => void handleLogout() },
+    )
+    return items
+  }, [
+    currentUser?.github_login,
+    currentUser?.has_password,
+    githubOAuthEnabled,
+    handleBindGitHub,
+    handleLogout,
+    handleUnbindGitHub,
+  ])
+
+  const userDropdownMenu = useMemo(() => ({ items: userMenuItems }), [userMenuItems])
 
   const drawerItems = useMemo(
     () => (drawerOpenedOnce ? getDrawerItems(navigation) : undefined),
@@ -344,9 +465,25 @@ function Workspace({ settings, onChange }: React.ComponentProps<typeof Appearanc
     setMobileMenuOpen(true)
   }, [])
 
+  const handleCloseMobileMenu = useCallback(() => {
+    setMobileMenuOpen(false)
+  }, [])
+
+  const handleToggleCollapsed = useCallback(() => {
+    startTransition(() => setCollapsed(value => !value))
+  }, [])
+
+  const handleCloseChangePassword = useCallback(() => {
+    setChangePasswordModalOpen(false)
+  }, [])
+
+  const handleChangePasswordSuccess = useCallback(() => {
+    void queryClient.invalidateQueries({ queryKey: ['current-user'] })
+  }, [queryClient])
+
   const handleNavigate = useCallback<NonNullable<MenuProps['onClick']>>(({ key }) => {
     setMobileMenuOpen(false)
-    const normalizedCurrent = location.pathname.replace(/\/+$/, '') || '/'
+    const normalizedCurrent = currentPathnameRef.current.replace(/\/+$/, '') || '/'
     const queryNames = dailyMenuQueries[key]
     if (queryNames && key === normalizedCurrent) {
       for (const name of queryNames) {
@@ -356,7 +493,7 @@ function Workspace({ settings, onChange }: React.ComponentProps<typeof Appearanc
     }
     if (key === normalizedCurrent) return
     navigateSmooth(key)
-  }, [location.pathname, navigateSmooth, queryClient])
+  }, [navigateSmooth, queryClient])
 
   const resolveSectionTarget = useCallback((section: NavItem) => {
     const sectionKey = section.key!
@@ -373,6 +510,59 @@ function Workspace({ settings, onChange }: React.ComponentProps<typeof Appearanc
   const proLocation = useMemo(() => ({ pathname: location.pathname }), [location.pathname])
   const menuDataRender = useCallback(() => sectionMenu, [sectionMenu])
   const menuTheme = settings.navTheme === 'realDark' ? 'dark' : 'light'
+
+  const menuExtraRender = useCallback(
+    () =>
+      activeSection ? (
+        <div className="app-sider-section-header" title={collapsed ? activeSection.name : undefined}>
+          {activeSection.icon && (
+            <span className="app-sider-section-icon" aria-hidden>
+              {activeSection.icon}
+            </span>
+          )}
+          {!collapsed && <span className="app-sider-section-name">{activeSection.name}</span>}
+        </div>
+      ) : null,
+    [activeSection, collapsed],
+  )
+
+  const menuContentRender = useCallback(
+    () => (
+      <nav className="app-nav" aria-label={activeSection?.name || '子导航'}>
+        <SectionMenu
+          key={navPage.sectionKey}
+          items={sectionMenu}
+          selectedKey={navPage.key}
+          parentsKey={navParentsKey}
+          parents={navPage.parents}
+          collapsed={collapsed}
+          theme={menuTheme}
+          onClick={handleNavigate}
+        />
+      </nav>
+    ),
+    [activeSection?.name, collapsed, handleNavigate, menuTheme, navPage.key, navPage.parents, navPage.sectionKey, navParentsKey, sectionMenu],
+  )
+
+  const menuFooterRender = useCallback(
+    () => (
+      <div className="app-sider-footer">
+        <Tooltip title={collapsed ? '展开导航' : null} placement="right">
+          <Button
+            type="text"
+            icon={collapsed ? <MenuUnfoldOutlined /> : <MenuFoldOutlined />}
+            onClick={handleToggleCollapsed}
+            className="sider-collapse-button"
+            aria-label={collapsed ? '展开导航' : '收起导航'}
+            aria-expanded={!collapsed}
+          >
+            {!collapsed && '收起导航'}
+          </Button>
+        </Tooltip>
+      </div>
+    ),
+    [collapsed, handleToggleCollapsed],
+  )
 
   const workspace = (
     <ProLayout
@@ -396,48 +586,9 @@ function Workspace({ settings, onChange }: React.ComponentProps<typeof Appearanc
       menu={MENU_CONFIG}
       menuDataRender={menuDataRender}
       menuRender={hasSider ? undefined : false}
-      menuExtraRender={() =>
-        activeSection ? (
-          <div className="app-sider-section-header" title={collapsed ? activeSection.name : undefined}>
-            {activeSection.icon && (
-              <span className="app-sider-section-icon" aria-hidden>
-                {activeSection.icon}
-              </span>
-            )}
-            {!collapsed && <span className="app-sider-section-name">{activeSection.name}</span>}
-          </div>
-        ) : null
-      }
-      menuContentRender={() => (
-        <nav className="app-nav" aria-label={activeSection?.name || '子导航'}>
-          <SectionMenu
-            key={navPage.sectionKey}
-            items={sectionMenu}
-            selectedKey={navPage.key}
-            parentsKey={navParentsKey}
-            parents={navPage.parents}
-            collapsed={collapsed}
-            theme={menuTheme}
-            onClick={handleNavigate}
-          />
-        </nav>
-      )}
-      menuFooterRender={() => (
-        <div className="app-sider-footer">
-          <Tooltip title={collapsed ? '展开导航' : null} placement="right">
-            <Button
-              type="text"
-              icon={collapsed ? <MenuUnfoldOutlined /> : <MenuFoldOutlined />}
-              onClick={() => startTransition(() => setCollapsed(value => !value))}
-              className="sider-collapse-button"
-              aria-label={collapsed ? '展开导航' : '收起导航'}
-              aria-expanded={!collapsed}
-            >
-              {!collapsed && '收起导航'}
-            </Button>
-          </Tooltip>
-        </div>
-      )}
+      menuExtraRender={menuExtraRender}
+      menuContentRender={menuContentRender}
+      menuFooterRender={menuFooterRender}
       headerRender={() => (
         <div className="app-header">
           <div className="app-header-left">
@@ -454,6 +605,7 @@ function Workspace({ settings, onChange }: React.ComponentProps<typeof Appearanc
               type="button"
               className="app-header-brand"
               onMouseEnter={() => preloadRoute('/')}
+              onFocus={() => preloadRoute('/')}
               onClick={() => navigateSmooth('/')}
               aria-label="返回运营总览"
             >
@@ -509,6 +661,7 @@ function Workspace({ settings, onChange }: React.ComponentProps<typeof Appearanc
               <Button
                 icon={<AlertOutlined />}
                 onMouseEnter={() => preloadRoute('/issue-diagnosis')}
+                onFocus={() => preloadRoute('/issue-diagnosis')}
                 onClick={() => navigateSmooth('/issue-diagnosis')}
                 className="header-action-button"
                 aria-label="进入 AI 问题定位"
@@ -517,9 +670,9 @@ function Workspace({ settings, onChange }: React.ComponentProps<typeof Appearanc
               </Button>
             </Tooltip>
             <AppearanceSettings settings={settings} onChange={onChange} />
-            <Dropdown menu={{ items: userMenuItems }} placement="bottomRight" arrow trigger={['click']} autoFocus>
+            <Dropdown menu={userDropdownMenu} placement="bottomRight" arrow trigger={['click']} autoFocus>
               <Button type="text" className="user-menu-trigger" aria-label="打开用户菜单" aria-haspopup="menu">
-                <Avatar size={28} className="user-avatar">
+                <Avatar size={26} className="user-avatar">
                   {(currentUser?.username || 'U').charAt(0).toUpperCase()}
                 </Avatar>
                 <span className="user-copy">
@@ -544,7 +697,7 @@ function Workspace({ settings, onChange }: React.ComponentProps<typeof Appearanc
         title={<span className="drawer-title">vLLM Ascend · 导航</span>}
         placement="left"
         width={304}
-        onClose={() => setMobileMenuOpen(false)}
+        onClose={handleCloseMobileMenu}
         open={mobileMenuOpen}
         destroyOnHidden
         rootClassName="app-mobile-drawer"
@@ -567,14 +720,21 @@ function Workspace({ settings, onChange }: React.ComponentProps<typeof Appearanc
       <CommandPalette
         navigation={navigation}
         currentPath={navPage.key}
+        navTheme={settings.navTheme}
+        isShortcutsHome={isShortcutsHome}
         onNavigate={navigateSmooth}
+        onToggleTheme={onToggleTheme}
+        onOpenAppearance={openAppearanceSettings}
       />
 
-      <ChangePasswordModal
-        open={changePasswordModalOpen}
-        onClose={() => setChangePasswordModalOpen(false)}
-        onSuccess={() => {}}
-      />
+      {changePasswordModalOpen && (
+        <ChangePasswordModal
+          open
+          hasPassword={currentUser?.has_password !== false}
+          onClose={handleCloseChangePassword}
+          onSuccess={handleChangePasswordSuccess}
+        />
+      )}
     </ProLayout>
   )
 

@@ -19,10 +19,33 @@ export interface EntityShortcut {
   badge: 'PR' | 'Run' | 'Job' | 'Model'
 }
 
+export type QuickActionId =
+  | 'toggle-theme'
+  | 'open-appearance'
+  | 'jump-ai-diagnosis'
+  | 'switch-home-view'
+
+export interface QuickActionCommand {
+  id: QuickActionId
+  title: string
+  subtitle: string
+  badge: string
+  keywords: string[]
+  targetPath?: string
+  preloadPath?: string
+}
+
+export interface QuickActionContext {
+  navTheme: 'light' | 'realDark'
+  isShortcutsHome: boolean
+}
+
 export const PINNED_PATHS_STORAGE_KEY = 'vllm_dashboard_pinned_paths_v1'
 export const RECENT_PATHS_STORAGE_KEY = 'vllm_dashboard_recent_paths_v1'
 export const SHORTCUTS_CHANGED_EVENT = 'vllm-dashboard:shortcuts-changed'
 export const OPEN_COMMAND_PALETTE_EVENT = 'vllm-dashboard:open-command-palette'
+export const OPEN_APPEARANCE_SETTINGS_EVENT = 'vllm-dashboard:open-appearance-settings'
+export const TOGGLE_THEME_EVENT = 'vllm-dashboard:toggle-theme'
 
 export const MAX_RECENT_PATHS = 8
 export const MAX_PINNED_PATHS = 8
@@ -36,16 +59,8 @@ export const DEFAULT_RECOMMENDED_PATHS: readonly string[] = [
   '/issue-diagnosis',
 ]
 
-// Static navigable detail routes declared in navigation.tsx (excluding dynamic-param routes like /github-activity).
-const STATIC_DETAIL_ROUTES = new Set<string>([
-  '/admin/ci-board-config',
-  '/admin/model-board-config',
-  '/admin/project-board-config',
-  '/admin/resource-dashboard-config',
-])
-
 const ROUTE_KEYWORDS: Record<string, readonly string[]> = {
-  '/': ['home', 'dashboard', 'workspace', '首页', '工作台', '总览'],
+  '/': ['home', 'dashboard', 'workspace', 'overview', '首页', '工作台', '总览', '运营总览'],
   '/project': ['project', 'github', 'commit', 'activity', 'repo', '项目', '动态', '提交'],
   '/pr-pipeline': ['pr', 'pull request', 'pipeline', 'merge', 'kanban', '评审', '合入', '流水线'],
   '/ci/config': ['ci', 'config', 'rule', 'workflow', '配置', '规则', '关注'],
@@ -76,15 +91,17 @@ const ROUTE_KEYWORDS: Record<string, readonly string[]> = {
   '/alert-rules': ['alert', 'rule', 'alarm', 'notify', '告警', '规则'],
   '/issue-diagnosis': ['ai', 'diagnosis', 'debug', 'troubleshoot', '快速诊断', '问题定位', '排查'],
   '/logs': ['log', 'logs', 'console', '日志', '中心'],
-  '/user-stats': ['user', 'stats', 'analytics', 'dau', '用户', '统计'],
-  '/admin': ['admin', 'system', 'config', 'settings', '系统', '配置', '管理'],
-  '/admin/ci-board-config': ['admin', 'ci', 'config', '看板配置'],
-  '/admin/model-board-config': ['admin', 'model', 'config', '模型看板配置'],
-  '/admin/project-board-config': ['admin', 'project', 'config', '项目看板配置'],
-  '/admin/resource-dashboard-config': ['admin', 'resource', 'config', '资源看板配置'],
-  '/admin/github-operations': ['admin', 'github', 'operations', 'audit', '操作记录'],
-  '/admin/notifications': ['admin', 'notification', 'smtp', 'email', 'feishu', 'dingtalk', '通知', '邮件'],
-  '/admin/daily-report': ['admin', 'daily', 'report', 'email', '每日运行报告', '日报'],
+  '/admin/users': ['admin', 'user', 'users', 'member', 'members', 'role', 'roles', 'iam', 'account', 'accounts', '用户管理', '用户', '成员', '账号', '角色', '权限'],
+  '/admin/users/permissions': ['admin', 'permission', 'permissions', 'actions', 'auth', 'rbac', 'role', 'grant', '权限与授权', '权限', '授权', '角色', '矩阵'],
+  '/admin/users/stats': ['admin', 'user', 'stats', 'analytics', 'usage', 'dau', 'active', '使用统计', '用户统计', '活跃', '统计'],
+  '/admin/project-board-config': ['admin', 'project', 'board', 'config', '项目看板配置', '看板配置'],
+  '/admin/ci-board-config': ['admin', 'ci', 'board', 'config', 'CI 看板配置', '看板配置'],
+  '/admin/model-board-config': ['admin', 'model', 'board', 'config', '模型看板配置', '看板配置'],
+  '/admin/resource-dashboard-config': ['admin', 'resource', 'board', 'config', '资源看板配置', '看板配置'],
+  '/admin/system': ['admin', 'system', 'config', 'settings', 'llm', 'sync', 'skills', '系统配置', '系统', '配置', '管理'],
+  '/admin/notifications': ['admin', 'notification', 'smtp', 'email', 'feishu', 'dingtalk', '通知', '通知服务', '邮件'],
+  '/admin/daily-report': ['admin', 'daily', 'report', 'push', 'email', '运行日报推送', '每日运行报告', '日报', '推送'],
+  '/admin/github-operations': ['admin', 'github', 'operations', 'audit', 'log', '操作记录', '审计'],
 }
 
 export function normalizeCommandPath(rawPath: string): string {
@@ -132,25 +149,6 @@ export function flattenNavigationCommands(items: NavItem[]): CommandEntry[] {
           icon: item.icon ?? group?.icon ?? activeSection.icon,
           keywords: Array.from(new Set([...baseKeywords, ...nextTrail, normalizedPath])),
         })
-      }
-
-      if (item.details) {
-        for (const [detailPath, detailTitle] of Object.entries(item.details)) {
-          const normalizedDetail = normalizeCommandPath(detailPath)
-          if (!STATIC_DETAIL_ROUTES.has(normalizedDetail)) continue
-          const detailTrail = [...nextTrail, detailTitle]
-          const baseKeywords = ROUTE_KEYWORDS[normalizedDetail] ?? []
-          pushEntry({
-            path: normalizedDetail,
-            title: detailTitle,
-            sectionKey: activeSection.key,
-            sectionName: activeSection.name,
-            groupName: name || group?.name,
-            trail: detailTrail,
-            icon: item.icon ?? group?.icon ?? activeSection.icon,
-            keywords: Array.from(new Set([...baseKeywords, ...detailTrail, normalizedDetail])),
-          })
-        }
       }
     }
   }
@@ -291,6 +289,118 @@ export function filterCommandItems(entries: CommandEntry[], rawQuery: string): C
   return scored.map(item => item.entry)
 }
 
+export function buildQuickActions(context: QuickActionContext): QuickActionCommand[] {
+  const isDark = context.navTheme === 'realDark'
+  const homeAction: QuickActionCommand = context.isShortcutsHome
+    ? {
+        id: 'switch-home-view',
+        title: '切换首页 · 运营总览',
+        subtitle: '当前：快捷工作台 · 返回全局运营总览 (/)',
+        badge: '首页',
+        targetPath: '/',
+        preloadPath: '/',
+        keywords: ['运营总览', 'overview', '总览', '首页', 'home', 'dashboard', '切换首页'],
+      }
+    : {
+        id: 'switch-home-view',
+        title: '切换首页 · 快捷工作台',
+        subtitle: '查看已固定常用、最近访问与模块直达 (/?view=shortcuts)',
+        badge: '首页',
+        targetPath: '/?view=shortcuts',
+        preloadPath: '/',
+        keywords: ['快捷工作台', 'shortcuts', '工作台', '常用', '首页', 'home', '切换首页'],
+      }
+
+  return [
+    {
+      id: 'toggle-theme',
+      title: isDark ? '切换到亮色主题' : '切换到暗黑主题',
+      subtitle: isDark ? '当前：暗黑风格 · 立即切换为亮色风格' : '当前：亮色风格 · 立即切换为暗黑风格',
+      badge: '主题',
+      keywords: [
+        '暗色', '暗黑', '亮色', '浅色', '深色', '夜间', '主题', '切换主题',
+        'dark', 'light', 'realdark', 'theme', 'mode',
+      ],
+    },
+    {
+      id: 'open-appearance',
+      title: '打开界面外观',
+      subtitle: '调整整体风格、主题色与侧边栏宽度',
+      badge: '外观',
+      keywords: [
+        '外观', '界面外观', '主题色', '颜色', '侧边栏', '宽度', '设置',
+        'appearance', 'theme', 'color', 'sider', 'settings',
+      ],
+    },
+    {
+      id: 'jump-ai-diagnosis',
+      title: 'AI 快速诊断',
+      subtitle: '直达 AI 问题定位工作台 (/issue-diagnosis)',
+      badge: '诊断',
+      targetPath: '/issue-diagnosis',
+      preloadPath: '/issue-diagnosis',
+      keywords: [
+        '诊断', '快速诊断', 'ai', '问题定位', '排查', '失败分析',
+        'diagnosis', 'debug', 'troubleshoot',
+      ],
+    },
+    homeAction,
+  ]
+}
+
+function scoreQuickActionToken(action: QuickActionCommand, token: string): number {
+  const title = action.title.toLowerCase()
+  const subtitle = action.subtitle.toLowerCase()
+  const badge = action.badge.toLowerCase()
+  const targetPath = (action.targetPath || '').toLowerCase()
+  const keywords = action.keywords.map(k => k.toLowerCase())
+
+  if (title === token) return 120
+  if (title.startsWith(token)) return 100
+  if (title.includes(token)) return 85
+  if (keywords.some(k => k === token)) return 80
+  if (keywords.some(k => k.startsWith(token))) return 68
+  if (badge === token) return 60
+  if (keywords.some(k => k.includes(token))) return 48
+  if (subtitle.includes(token)) return 36
+  if (targetPath && targetPath.includes(token)) return 30
+  if (token.length >= 2 && isSubsequence(token, title)) return 20
+  return 0
+}
+
+export function filterQuickActions(
+  actions: QuickActionCommand[],
+  rawQuery: string,
+): QuickActionCommand[] {
+  const tokens = rawQuery
+    .trim()
+    .toLowerCase()
+    .split(/\s+/)
+    .filter(Boolean)
+
+  if (tokens.length === 0) return actions
+
+  const scored: Array<{ action: QuickActionCommand; score: number }> = []
+  for (const action of actions) {
+    let total = 0
+    let matchedAll = true
+    for (const token of tokens) {
+      const tokenScore = scoreQuickActionToken(action, token)
+      if (tokenScore === 0) {
+        matchedAll = false
+        break
+      }
+      total += tokenScore
+    }
+    if (matchedAll) {
+      scored.push({ action, score: total })
+    }
+  }
+
+  scored.sort((a, b) => b.score - a.score)
+  return scored.map(item => item.action)
+}
+
 function resolveStorage(storage?: Storage): Storage | null {
   if (storage) return storage
   if (typeof window === 'undefined') return null
@@ -376,6 +486,16 @@ export function openCommandPalette(initialQuery?: string): void {
       detail: initialQuery !== undefined ? { query: initialQuery } : undefined,
     }),
   )
+}
+
+export function openAppearanceSettings(): void {
+  if (typeof window === 'undefined') return
+  window.dispatchEvent(new CustomEvent(OPEN_APPEARANCE_SETTINGS_EVENT))
+}
+
+export function toggleWorkspaceTheme(): void {
+  if (typeof window === 'undefined') return
+  window.dispatchEvent(new CustomEvent(TOGGLE_THEME_EVENT))
 }
 
 export function isApplePlatform(): boolean {
