@@ -25,6 +25,8 @@ import {
   SettingOutlined,
   TeamOutlined,
 } from '@ant-design/icons'
+import { appUrl } from '../utils/basePath'
+import { normalizeCommandPath } from './commandShortcuts'
 
 export type NavItem = MenuDataItem & {
   access?: 'admin' | 'super_admin'
@@ -212,6 +214,28 @@ export function getFirstLeafPath(item: NavItem): string | undefined {
 
 export function getSectionMenu(items: NavItem[], sectionKey: string): NavItem[] {
   return items.find(item => item.key === sectionKey)?.children ?? []
+}
+
+// BrowserRouter writes history before Suspense commits the destination.
+// A click back to the still-visible page must supersede the pending route.
+export function getMenuDestination(
+  key: string,
+  current: Pick<Location, 'pathname' | 'search' | 'hash'>,
+  browserPath: string,
+): string | undefined {
+  if (normalizeCommandPath(appUrl(key)) === normalizeCommandPath(browserPath)) return undefined
+  if (key === normalizeCommandPath(current.pathname)) {
+    return current.pathname + current.search + current.hash
+  }
+  return key
+}
+
+export function getSectionTarget(section: NavItem, remembered?: string) {
+  // Session history may predate a permission change.
+  if (remembered && getPageContext([section], remembered.split(/[?#]/)[0]).sectionKey === section.key) {
+    return remembered
+  }
+  return getFirstLeafPath(section)
 }
 
 export function getPageContext(items: NavItem[], pathname: string): PageContext {
