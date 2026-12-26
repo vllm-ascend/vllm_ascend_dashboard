@@ -50,7 +50,7 @@ describe('workspace navigation', () => {
     ['/ci/jobs/Nightly-A3/test-qwen', '/ci/workflow-status', 'delivery', ['/ci'], 'Job 详情', true],
     ['/github-activity/vllm-ascend', '/project', 'delivery', [], '项目动态', true],
     ['/runners', '/runners', 'delivery', [], 'Runner 管理', false],
-    ['/image-build-monitor', '/image-build-monitor', 'delivery', ['images'], '监控', false],
+    ['/image-build-monitor', '/image-build-monitor', 'delivery', ['images'], '定时监控', false],
     ['/models', '/models', 'quality', [], '模型验证', false],
     ['/resources', '/resources', 'operations', [], '算力资源', false],
     ['/admin/users', '/admin/users', 'management', ['admin-iam'], '用户管理', false],

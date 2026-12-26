@@ -3,12 +3,15 @@ from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
 
 from release_management.dependency_audit import (
+    audit_baseline_versions,
     audit_dependency_constraints,
+    audit_python_version_consistency,
     build_declared_roots,
     intersection_unsatisfiable,
     normalize_package_name,
 )
 from release_management.dependency_parser import (
+    extract_python_version_constraints,
     parse_lockfile_edges,
     parse_repository_dependency_edges,
 )
@@ -280,3 +283,53 @@ class TestStalePackageSelection:
             ("pkg-b", "2.0"),
             ("pkg-c", None),
         ]
+
+
+class TestPythonVersionConsistency:
+    def test_extracts_pyproject_and_build_sh_constraints(self):
+        files = {
+            "pyproject.toml": "[project]\nname='torch-npu'\nrequires-python = '>=3.10,<3.15'\n",
+            "build.sh": 'PYTHON_VERSION="3.15"\necho "build"\n',
+        }
+        entries = extract_python_version_constraints(files)
+        assert {"source_type": "pyproject", "source_file": "pyproject.toml", "constraint": ">=3.10,<3.15"} in entries
+        assert {"source_type": "build_sh", "source_file": "build.sh", "constraint": "==3.15"} in entries
+
+    def test_pin_outside_declared_range_is_flagged(self):
+        items = [
+            {"source_type": "pyproject", "source_file": "pyproject.toml", "constraint": ">=3.10,<3.15"},
+            {"source_type": "build_sh", "source_file": "build.sh", "constraint": "==3.15"},
+        ]
+        findings = audit_python_version_consistency(items)
+        assert len(findings) == 1
+        assert findings[0]["rule_name"] == "python-version-mismatch"
+        assert findings[0]["left_component"] == "python"
+
+
+class TestBaselineVersionAudit:
+    def test_version_outside_baseline_is_flagged(self):
+        baselines = [
+            SimpleNamespace(
+                component_name="CANN",
+                approved_versions="9.1,9.2",
+                min_version="9.1",
+                max_version="9.2",
+                is_active=True,
+            ),
+        ]
+        findings = audit_baseline_versions(baselines, {"CANN": "8.5"})
+        assert len(findings) == 1
+        assert findings[0]["rule_name"] == "baseline-version"
+        assert findings[0]["left_component"] == "CANN"
+
+    def test_version_inside_baseline_passes(self):
+        baselines = [
+            SimpleNamespace(
+                component_name="CANN",
+                approved_versions="9.1,9.2",
+                min_version="9.1",
+                max_version="9.2",
+                is_active=True,
+            ),
+        ]
+        assert audit_baseline_versions(baselines, {"CANN": "9.2"}) == []

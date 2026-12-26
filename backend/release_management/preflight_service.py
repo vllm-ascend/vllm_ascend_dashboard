@@ -17,6 +17,7 @@ from infrastructure.persistence.models import (
     ReleasePreflightResult,
     ReleaseSnapshot,
     ReleaseSnapshotItem,
+    ReleaseThirdPartyBaseline,
     ReleaseWorkflow,
 )
 from release_management.compat_engine import (
@@ -26,6 +27,7 @@ from release_management.compat_engine import (
     summarize,
 )
 from release_management.dependency_audit import (
+    audit_baseline_versions,
     audit_dependency_constraints,
     build_declared_roots,
 )
@@ -221,8 +223,14 @@ class PreflightService:
         if not snapshots:
             return None
         items_by_phase: dict[str, list[ReleaseSnapshotItem]] = {}
+        python_constraints: list[dict[str, Any]] = []
         for snapshot in snapshots:
             items_by_phase[snapshot.phase] = await self._items(snapshot.id)
+            env_context = snapshot.env_context or {}
+            if isinstance(env_context, dict):
+                python_constraints.extend(
+                    env_context.get("python_constraints") or []
+                )
         stage_findings = detect_stage_conflicts(items_by_phase)
 
         resolved_snapshot_ids = [
@@ -239,6 +247,7 @@ class PreflightService:
             declared_items=items_by_phase.get("declared", []),
             resolved_items=items_by_phase.get("resolved", []),
             edges=edges,
+            python_constraints=python_constraints,
         )
         declared_items = items_by_phase.get("declared", [])
         declared_snapshot = next(
@@ -277,6 +286,12 @@ class PreflightService:
         matrix_findings = evaluate_matrix(
             await load_matrix_entries(self.db), versions
         )
+        baseline_rows = list((await self.db.execute(
+            select(ReleaseThirdPartyBaseline).where(
+                ReleaseThirdPartyBaseline.is_active.is_(True)
+            )
+        )).scalars().all())
+        baseline_findings = audit_baseline_versions(baseline_rows, versions)
         repo_owner, repo_name = await self._workflow_repo(workflow_id)
         rules = await self._active_rules(repo_owner, repo_name)
 
@@ -294,8 +309,10 @@ class PreflightService:
                 extra_findings.extend(matrix_findings)
                 if "resolved" not in items_by_phase:
                     extra_findings.extend(dependency_findings)
+                    extra_findings.extend(baseline_findings)
             if snapshot.phase == "resolved":
                 extra_findings.extend(dependency_findings)
+                extra_findings.extend(baseline_findings)
             metric_phase = (
                 "observed" if "observed" in items_by_phase
                 else "resolved" if "resolved" in items_by_phase

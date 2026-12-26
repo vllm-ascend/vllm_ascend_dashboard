@@ -35,6 +35,7 @@ import CompatPreflightCard from './CompatPreflightCard'
 import CompatGateTab from './CompatGateTab'
 import CompatAttributionTab from './CompatAttributionTab'
 import BranchPreflightTab from './BranchPreflightTab'
+import DependencyGovernanceTab from './DependencyGovernanceTab'
 import RuntimeSignalsCard from './RuntimeSignalsCard'
 import RunPickerModal from './RunPickerModal'
 import RunStatusTag from './RunStatusTag'
@@ -1455,6 +1456,7 @@ function ThirdPartyTab({ selectedIds, workflows: externalWorkflows }: ThirdParty
   const [trendEvent, setTrendEvent] = useState<string | undefined>()
   const [repairingDurations, setRepairingDurations] = useState(false)
   const [compareBranch, setCompareBranch] = useState<string | undefined>()
+  const [compareDays, setCompareDays] = useState(30)
   const [compareMetrics, setCompareMetrics] = useState<MetricsTrendResult | null>(null)
   const [prevMetrics, setPrevMetrics] = useState<MetricsTrendResult | null>(null)
   const [compareMetric, setCompareMetric] = useState<
@@ -1768,7 +1770,7 @@ function ThirdPartyTab({ selectedIds, workflows: externalWorkflows }: ThirdParty
       setCompareMetrics(null)
       return
     }
-    const key = `${wfId}:${compareBranch}:${trendDays}:${trendStatus ?? ''}:${trendEvent ?? ''}`
+    const key = `${wfId}:${compareBranch}:${compareDays}:${trendStatus ?? ''}:${trendEvent ?? ''}`
     if (loadedCompareKeyRef.current === key) return
     const controller = new AbortController()
     dedupThirdPartyFetch(
@@ -1776,7 +1778,7 @@ function ThirdPartyTab({ selectedIds, workflows: externalWorkflows }: ThirdParty
       () => getThirdPartyMetricsTrend(
         wfId,
         compareBranch,
-        trendDays,
+        compareDays,
         trendStatus,
         trendEvent,
       ),
@@ -1792,7 +1794,7 @@ function ThirdPartyTab({ selectedIds, workflows: externalWorkflows }: ThirdParty
     return () => {
       controller.abort()
     }
-  }, [activeTab, wfId, compareBranch, trendDays, trendStatus, trendEvent])
+  }, [activeTab, wfId, compareBranch, compareDays, trendStatus, trendEvent])
 
   const reloadExemptions = useCallback(() => {
     dedupThirdPartyFetch('tp:exemptions', () => getReleaseExemptions(), true)
@@ -3806,7 +3808,51 @@ function ThirdPartyTab({ selectedIds, workflows: externalWorkflows }: ThirdParty
       ]
     })
     const escape = (value: unknown) => `"${String(value).replace(/"/g, '""')}"`
-    const csv = [header, ...rows]
+    const sections: unknown[][] = [[], ['## 摘要'], ['指标', '值']]
+    const summary = metricsTrend.summary
+    if (summary) {
+      sections.push(
+        ['构建成功率', summary.success_rate],
+        ['平均构建时长(秒)', summary.avg_duration_seconds],
+        ['最近镜像体积(字节)', summary.latest_image_size],
+        ['预检阻断 finding', summary.preflight_block],
+        ['预检告警 finding', summary.preflight_warn],
+        ['历史耗时不一致记录', summary.duration_inconsistent_runs ?? 0],
+      )
+    }
+    sections.push(
+      [],
+      ['## 事件类型对比'],
+      ['事件', '构建数', '成功数', '失败数', '成功率', '平均时长(秒)', '平均镜像体积(字节)'],
+      ...(metricsTrend.event_breakdown || []).map((item) => [
+        item.event,
+        item.total,
+        item.success,
+        item.failure,
+        item.success_rate,
+        item.avg_duration_seconds,
+        item.avg_image_size,
+      ]),
+      [],
+      ['## 风险 Top 规则'],
+      ['规则', '阻断', '告警', '合计'],
+      ...(metricsTrend.risk_top_rules || []).map((item) => [
+        item.name,
+        item.block,
+        item.warn,
+        item.total,
+      ]),
+      [],
+      ['## 风险 Top 组件'],
+      ['组件', '阻断', '告警', '合计'],
+      ...(metricsTrend.risk_top_components || []).map((item) => [
+        item.name,
+        item.block,
+        item.warn,
+        item.total,
+      ]),
+    )
+    const csv = [header, ...rows, ...sections]
       .map((row) => row.map(escape).join(','))
       .join('\n')
     const blob = new Blob([`\ufeff${csv}`], {
@@ -4273,6 +4319,17 @@ function ThirdPartyTab({ selectedIds, workflows: externalWorkflows }: ThirdParty
           <Text type="secondary" className="tp-meta-text">
             历史耗时不一致 {metricsTrend?.summary?.duration_inconsistent_runs ?? 0} 条
           </Text>
+          {metricsTrend?.summary?.last_duration_repair && (
+            <Text type="secondary" className="tp-meta-text">
+              上次修复
+              {metricsTrend.summary.last_duration_repair.finished_at
+                ? ` ${formatTimezone(metricsTrend.summary.last_duration_repair.finished_at)}`
+                : ''}
+              ：修复 {metricsTrend.summary.last_duration_repair.repaired} / 跳过{' '}
+              {metricsTrend.summary.last_duration_repair.skipped} / 失败{' '}
+              {metricsTrend.summary.last_duration_repair.failed}
+            </Text>
+          )}
           <Text type="secondary" className="tp-meta-text">
             趋势基于顶部所选工作流与分支近 {trendDays} 天构建；异常标记来自后端中位数与 MAD 基线
             {branch ? `（当前分支：${branch}）` : ''}
@@ -4372,6 +4429,17 @@ function ThirdPartyTab({ selectedIds, workflows: externalWorkflows }: ThirdParty
                     { value: 'image_size', label: '镜像体积' },
                     { value: 'duration', label: '构建时长' },
                     { value: 'dependency_size', label: '依赖体积' },
+                  ]}
+                />
+                <Select
+                  size="small"
+                  value={compareDays}
+                  onChange={setCompareDays}
+                  style={{ width: 100 }}
+                  options={[
+                    { value: 7, label: '近 7 天' },
+                    { value: 30, label: '近 30 天' },
+                    { value: 90, label: '近 90 天' },
                   ]}
                 />
               </Space>
@@ -5332,6 +5400,17 @@ function ThirdPartyTab({ selectedIds, workflows: externalWorkflows }: ThirdParty
         </span>
       ),
       children: activeTab === 'governance' ? renderGovernanceTab() : null,
+    },
+    {
+      key: 'dependency-governance',
+      label: <span><FolderOpenOutlined /> 依赖治理</span>,
+      children: activeTab === 'dependency-governance' ? (
+        <DependencyGovernanceTab
+          workflowId={wfId}
+          branch={branch}
+          onOpenGovernance={() => setActiveTab('governance')}
+        />
+      ) : null,
     },
   ]
 

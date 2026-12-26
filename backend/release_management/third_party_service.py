@@ -733,30 +733,56 @@ class ThirdPartyService:
         )).scalars().all())
 
         promoted: list[str] = []
+        promoted_changes: list[tuple[str, dict[str, Any]]] = []
         for name, info in sorted(promotable.items()):
             if name in existing:
                 continue
+            notes = f"由最近 {info['runs']}/{len(history_ids)} 次绿色构建自动晋级"
             self.db.add(ReleaseThirdPartyBaseline(
                 component_name=name,
                 approved_versions=json.dumps([info["version"]]),
-                notes=(
-                    f"由最近 {info['runs']}/{len(history_ids)} 次绿色构建自动晋级"
-                ),
+                notes=notes,
                 is_active=True,
             ))
             promoted.append(name)
+            promoted_changes.append((name, {
+                "component_name": name,
+                "component_category": None,
+                "approved_versions": [info["version"]],
+                "min_version": None,
+                "max_version": None,
+                "notes": notes,
+                "is_active": True,
+            }))
         if promoted:
             await self.db.commit()
+            try:
+                from release_management.baseline_history_store import (
+                    record_baseline_change,
+                )
+
+                for name, after in promoted_changes:
+                    await record_baseline_change(
+                        self.db,
+                        component_name=name,
+                        before=None,
+                        after=after,
+                        changed_by="auto-promote",
+                        workflow_id=workflow_id,
+                    )
+            except Exception as exc:  # noqa: BLE001
+                logger.warning("Record auto-promote baseline history failed: %s", exc)
         return promoted
 
     async def create_or_update_baseline(
-        self, data: dict[str, Any]
+        self, data: dict[str, Any], changed_by: str | None = None
     ) -> dict[str, Any]:
         existing = (await self.db.execute(
             select(ReleaseThirdPartyBaseline).where(
                 ReleaseThirdPartyBaseline.component_name == data["component_name"]
             )
         )).scalar_one_or_none()
+        before = self._baseline_to_dict(existing) if existing else None
 
         if existing:
             existing.component_category = data.get("component_category") or existing.component_category
@@ -778,7 +804,23 @@ class ThirdPartyService:
             self.db.add(existing)
 
         await self.db.commit()
-        return self._baseline_to_dict(existing)
+        after = self._baseline_to_dict(existing)
+        try:
+            from release_management.baseline_history_store import (
+                record_baseline_change,
+            )
+
+            await record_baseline_change(
+                self.db,
+                component_name=str(data["component_name"]),
+                before=before,
+                after=after,
+                changed_by=changed_by,
+                workflow_id=data.get("workflow_id"),
+            )
+        except Exception as exc:  # noqa: BLE001
+            logger.warning("Record baseline history failed: %s", exc)
+        return after
 
     async def delete_baseline(self, baseline_id: int) -> bool:
         bl = await self.db.get(ReleaseThirdPartyBaseline, baseline_id)

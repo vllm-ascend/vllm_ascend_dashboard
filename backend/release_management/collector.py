@@ -20,7 +20,10 @@ from infrastructure.persistence.models import (
     ReleaseBuildRun,
     ReleaseWorkflow,
 )
-from release_management.dependency_parser import parse_repository_dependency_edges
+from release_management.dependency_parser import (
+    extract_python_version_constraints,
+    parse_repository_dependency_edges,
+)
 from release_management.metric_parse import parse_image_size_bytes
 from release_management.parser import JobNameParser
 from release_management.runtime_signal_service import RuntimeSignalService
@@ -137,13 +140,22 @@ async def repair_run_durations(
     finally:
         for client in clients.values():
             await client.close()
-    return {
+    result = {
         "repaired": repaired,
         "failed": failed,
         "skipped": skipped,
         "candidates": len(runs),
         "error": None,
+        "finished_at": datetime.now(UTC).isoformat(),
+        "workflow_id": workflow_id,
     }
+    try:
+        from release_management.release_config_store import save_last_repair_result
+
+        await save_last_repair_result(db, result)
+    except Exception as exc:  # noqa: BLE001
+        logger.warning("Save last duration repair result failed: %s", exc)
+    return result
 
 
 FAILED_RUN_STATUSES = {"failure", "timed_out", "startup_failure"}
@@ -165,6 +177,7 @@ def select_dependency_files(paths: list[str], limit: int = 20) -> list[str]:
             or basename in ("pyproject.toml", "uv.lock", "poetry.lock", "requirements.lock")
             or basename.endswith(".lock")
             or basename.startswith("Dockerfile")
+            or basename == "build.sh"
         ):
             selected.append(path)
     selected.sort(key=lambda p: (p.count("/"), p))
@@ -639,11 +652,21 @@ class ReleaseWorkflowCollector:
         builder = SnapshotBuilder(self.db)
         stored = 0
         dependency_edges = parse_repository_dependency_edges(repo_files or {})
+        python_constraints = extract_python_version_constraints(repo_files or {})
         try:
             for phase, items in phases:
                 if not items:
                     continue
-                result = build_snapshot(phase, run.commit_sha, items)
+                result = build_snapshot(
+                    phase,
+                    run.commit_sha,
+                    items,
+                    env_context=(
+                        {"python_constraints": python_constraints}
+                        if python_constraints and phase == PHASE_DECLARED
+                        else None
+                    ),
+                )
                 await builder.store(
                     workflow_id=run.workflow_id,
                     run_id=run.id,

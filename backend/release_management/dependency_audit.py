@@ -9,6 +9,7 @@
 """
 from __future__ import annotations
 
+import re
 from collections import defaultdict
 from dataclasses import dataclass, field
 from typing import Any
@@ -20,6 +21,8 @@ from packaging.version import InvalidVersion, Version
 from release_management.dependency_resolver import to_pypi_name
 
 RULE_NAME = "dependency-conflict"
+PYTHON_VERSION_RULE_NAME = "python-version-mismatch"
+BASELINE_RULE_NAME = "baseline-version"
 
 
 def normalize_package_name(raw: str | None) -> str | None:
@@ -116,6 +119,174 @@ def intersection_unsatisfiable(specs: list[str]) -> bool:
     return False
 
 
+def audit_python_version_consistency(items: list[Any]) -> list[dict[str, Any]]:
+    """检查 pyproject 声明与 build.sh 的 Python 版本校验是否冲突。"""
+    pyprojects = [
+        item for item in items
+        if str(_get(item, "source_type") or "") == "pyproject"
+    ]
+    builds = [
+        item for item in items
+        if str(_get(item, "source_type") or "") == "build_sh"
+    ]
+    findings: list[dict[str, Any]] = []
+    seen: set[tuple[str, str, str, str]] = set()
+    for py in pyprojects:
+        py_spec = _parse_spec(_get(py, "constraint"))
+        if py_spec is None:
+            continue
+        py_file = str(_get(py, "source_file") or "")
+        for build in builds:
+            build_spec = _parse_spec(_get(build, "constraint"))
+            if build_spec is None:
+                continue
+            build_file = str(_get(build, "source_file") or "")
+            conflict = False
+            reason = ""
+            pins = [
+                Version(item.version)
+                for item in build_spec
+                if item.operator in ("==", "===")
+            ]
+            for pin in pins:
+                if pin not in py_spec:
+                    conflict = True
+                    reason = (
+                        f"build.sh 固定/校验 Python {pin}，"
+                        f"但 pyproject 声明为 {py_spec}"
+                    )
+                    break
+            if not conflict:
+                for item in build_spec:
+                    if item.operator != "!=":
+                        continue
+                    try:
+                        excluded = Version(item.version)
+                    except InvalidVersion:
+                        continue
+                    if excluded in py_spec:
+                        conflict = True
+                        reason = (
+                            f"build.sh 排除 Python {excluded}，"
+                            f"但 pyproject 声明 {py_spec} 仍允许该版本"
+                        )
+                        break
+            if (
+                not conflict
+                and intersection_unsatisfiable([str(py_spec), str(build_spec)])
+            ):
+                conflict = True
+                reason = (
+                    f"pyproject 声明 {py_spec} 与 build.sh 范围 "
+                    f"{build_spec} 无交集"
+                )
+            if not conflict:
+                continue
+            key = (py_file, build_file, str(build_spec), reason)
+            if key in seen:
+                continue
+            seen.add(key)
+            findings.append(_finding(
+                package="python",
+                right="build.sh",
+                message=reason,
+                evidence={
+                    "kind": "python_version_mismatch",
+                    "pyproject_file": py_file,
+                    "pyproject_constraint": str(py_spec),
+                    "build_file": build_file,
+                    "build_constraint": str(build_spec),
+                },
+                confidence=0.85,
+                rule_name=PYTHON_VERSION_RULE_NAME,
+            ))
+    return findings
+
+
+def _baseline_allowed(
+    version: str,
+    *,
+    approved: list[str],
+    min_version: str | None,
+    max_version: str | None,
+) -> tuple[bool, str | None]:
+    if not approved and not min_version and not max_version:
+        return True, None
+    if approved and version in approved:
+        return True, None
+    try:
+        parsed = Version(version)
+    except InvalidVersion:
+        return True, None
+    if min_version:
+        try:
+            if parsed < Version(min_version):
+                return False, f"低于基线最低版本 {min_version}"
+        except InvalidVersion:
+            pass
+    if max_version:
+        try:
+            if parsed > Version(max_version):
+                return False, f"高于基线最高版本 {max_version}"
+        except InvalidVersion:
+            pass
+    if approved:
+        return False, "当前版本不在 approved_versions 列表内"
+    return True, None
+
+
+def audit_baseline_versions(
+    baselines: list[Any],
+    versions: dict[str, str],
+) -> list[dict[str, Any]]:
+    """检查实际组件版本是否超出启用状态的组件基线。"""
+    findings: list[dict[str, Any]] = []
+    for baseline in baselines:
+        if not _get(baseline, "is_active", True):
+            continue
+        component = _get(baseline, "component_name")
+        if not component:
+            continue
+        actual = versions.get(str(component))
+        if not actual:
+            continue
+        raw_approved = str(_get(baseline, "approved_versions") or "")
+        approved = [
+            part for part in re.split(r"[,;，；\s]+", raw_approved.strip())
+            if part
+        ]
+        min_version = _get(baseline, "min_version")
+        max_version = _get(baseline, "max_version")
+        allowed, reason = _baseline_allowed(
+            str(actual),
+            approved=approved,
+            min_version=min_version,
+            max_version=max_version,
+        )
+        if allowed:
+            continue
+        findings.append(_finding(
+            package=str(component),
+            right="baseline",
+            message=(
+                f"{component} 当前版本 {actual} 超出基线范围："
+                f"{reason or '未匹配允许版本'}"
+            ),
+            evidence={
+                "kind": "baseline_version",
+                "component": component,
+                "actual_version": actual,
+                "approved_versions": approved,
+                "min_version": min_version,
+                "max_version": max_version,
+                "reason": reason,
+            },
+            confidence=0.9,
+            rule_name=BASELINE_RULE_NAME,
+        ))
+    return findings
+
+
 def _finding(
     *,
     package: str,
@@ -123,10 +294,11 @@ def _finding(
     message: str,
     evidence: dict[str, Any],
     confidence: float,
+    rule_name: str = RULE_NAME,
 ) -> dict[str, Any]:
     return {
         "rule_id": None,
-        "rule_name": RULE_NAME,
+        "rule_name": rule_name,
         "left_component": package,
         "right_component": right,
         "status": "warning",
@@ -232,6 +404,7 @@ def audit_dependency_constraints(
     declared_items: list[Any],
     resolved_items: list[Any],
     edges: list[Any],
+    python_constraints: list[Any] | None = None,
 ) -> list[dict[str, Any]]:
     """对同一 commit 的声明、解析版本与锁文件边做约束审计。"""
     declared = collect_declared_constraints(declared_items)
@@ -386,4 +559,5 @@ def audit_dependency_constraints(
                     confidence=0.9,
                 ))
 
+    findings.extend(audit_python_version_consistency(python_constraints or []))
     return findings

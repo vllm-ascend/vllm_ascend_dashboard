@@ -29,6 +29,7 @@ export interface BuildRun {
   wait_duration: number
   exec_duration: number
   wall_duration: number
+  duration_inconsistent?: boolean
   num_jobs: number
   conclusion_summary: Record<string, number>
 }
@@ -93,6 +94,7 @@ export interface TimelinePoint {
   exec: number
   wall: number
   jobs: number
+  duration_inconsistent?: boolean
 }
 
 export interface PhaseData {
@@ -135,6 +137,7 @@ export interface RunBreakdown {
   exec: number
   wall: number
   jobs: number
+  duration_inconsistent?: boolean
 }
 
 export interface ConfigCheckResult {
@@ -1133,7 +1136,9 @@ export const getAutoBaselines = async (workflowId: number) => {
   return response.data
 }
 
-export const createOrUpdateBaseline = async (data: Partial<ThirdPartyBaseline> & { component_name: string }) => {
+export const createOrUpdateBaseline = async (
+  data: Partial<ThirdPartyBaseline> & { component_name: string; workflow_id?: number },
+) => {
   const response = await api.post('/release-management/third-party/baselines', data)
   return response.data
 }
@@ -1389,6 +1394,14 @@ export interface MetricsTrendResult {
     preflight_warn: number
     latest_preflight_status: string | null
     duration_inconsistent_runs?: number
+    last_duration_repair?: {
+      repaired: number
+      failed: number
+      skipped: number
+      candidates: number
+      finished_at?: string | null
+      workflow_id?: number | null
+    } | null
   }
   risk_top_rules?: Array<{ name: string; block: number; warn: number; total: number }>
   risk_top_components?: Array<{ name: string; block: number; warn: number; total: number }>
@@ -1931,5 +1944,192 @@ export const recomputeRuntimeSignals = async (
     `/release-management/runs/${runId}/runtime-signals/recompute`,
     data,
   )
+  return response.data
+}
+
+// ==================== 依赖治理 ====================
+
+export interface DependencyGovernanceRow {
+  component_name: string
+  component_category?: string | null
+  approved_versions: string[]
+  min_version?: string | null
+  max_version?: string | null
+  baseline_active?: boolean | null
+  notes?: string | null
+  declared_constraints: Array<{
+    version_constraint?: string
+    raw_version?: string | null
+    public_version?: string | null
+    is_pinned?: boolean
+    source_files?: string[]
+  }>
+  resolved_versions: string[]
+  status: string
+  reasons: string[]
+  related_findings?: Array<{
+    rule_name?: string | null
+    severity?: string | null
+    status?: string | null
+    message?: string | null
+    left_component?: string | null
+    right_component?: string | null
+    confidence?: number | null
+    evidence?: Record<string, unknown>
+  }>
+}
+
+export interface DependencyGovernanceResult {
+  workflow_id: number
+  branch?: string | null
+  days: number
+  matrix: DependencyGovernanceRow[]
+  upgrade_candidates: Array<{
+    component_name: string
+    current_versions: string[]
+    min_version?: string | null
+    max_version?: string | null
+    approved_versions: string[]
+    reason: string
+    suggested_action: string
+    related_findings?: DependencyGovernanceRow['related_findings']
+  }>
+  exemptions: Array<{
+    id: string
+    scope_type: string
+    scope_value: string
+    reason: string
+    approved_by: string
+    rule?: string
+    created_at?: string
+    expires_at?: string
+    active?: boolean
+  }>
+  baseline_history?: Array<{
+    id: string
+    component_name: string
+    changed_by: string
+    changed_at: string
+    changed_fields: string[]
+    before?: Record<string, unknown> | null
+    after?: Record<string, unknown> | null
+  }>
+  latest_declared?: {
+    commit_sha?: string
+    generated_at?: string | null
+  } | null
+  latest_resolved?: {
+    commit_sha?: string
+    generated_at?: string | null
+  } | null
+  latest_preflight?: {
+    id: number
+    status: string
+    commit_sha?: string
+    created_at?: string | null
+    findings_count: number
+  } | null
+  python_version_findings?: DependencyGovernanceRow['related_findings']
+}
+
+export const getDependencyGovernance = async (
+  workflowId: number,
+  branch?: string,
+  days = 90,
+): Promise<DependencyGovernanceResult> => {
+  const response = await api.get<DependencyGovernanceResult>(
+    '/release-management/third-party/dependency-governance',
+    { params: { workflow_id: workflowId, branch, days } },
+  )
+  return response.data
+}
+
+export const backfillPythonConstraints = async (params: {
+  workflow_id?: number
+  days?: number
+  limit?: number
+} = {}) => {
+  const response = await api.post<{
+    candidates: number
+    updated: number
+    recomputed: number
+    skipped: number
+    failed: number
+    error?: string | null
+  }>('/release-management/third-party/backfill-python-constraints', null, {
+    params,
+  })
+  return response.data
+}
+
+export const exportDependencyGovernance = async (params: {
+  workflow_id: number
+  branch?: string
+  days?: number
+  format: 'xlsx' | 'pdf'
+}): Promise<Blob> => {
+  const response = await api.get('/release-management/third-party/dependency-governance/export', {
+    params,
+    responseType: 'blob' as const,
+  })
+  return response.data as Blob
+}
+
+export const rollbackBaselineHistory = async (historyId: string) => {
+  const response = await api.post(
+    `/release-management/third-party/baseline-history/${historyId}/rollback`,
+  )
+  return response.data
+}
+
+export interface BaselineSubscription {
+  id: string
+  component_name?: string | null
+  workflow_id?: number | null
+  emails: string[]
+  created_by?: string
+  created_at?: string
+}
+
+export const getBaselineSubscriptions = async (): Promise<BaselineSubscription[]> => {
+  const response = await api.get<BaselineSubscription[]>(
+    '/release-management/third-party/baseline-subscriptions',
+  )
+  return response.data
+}
+
+export const createBaselineSubscription = async (data: {
+  component_name?: string | null
+  workflow_id?: number | null
+  emails: string[]
+}): Promise<BaselineSubscription> => {
+  const response = await api.post<BaselineSubscription>(
+    '/release-management/third-party/baseline-subscriptions',
+    data,
+  )
+  return response.data
+}
+
+export const deleteBaselineSubscription = async (id: string) => {
+  const response = await api.delete(
+    `/release-management/third-party/baseline-subscriptions/${id}`,
+  )
+  return response.data
+}
+
+export const archiveDependencyGovernance = async (params: {
+  workflow_id: number
+  branch?: string
+  days?: number
+  format?: 'xlsx' | 'pdf'
+}) => {
+  const response = await api.post<{
+    path: string
+    filename: string
+    size_bytes: number
+    format: string
+  }>('/release-management/third-party/dependency-governance/archive', null, {
+    params,
+  })
   return response.data
 }

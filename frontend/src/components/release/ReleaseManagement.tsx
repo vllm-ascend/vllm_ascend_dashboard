@@ -607,7 +607,7 @@ export default function ReleaseManagement() {
       { title: '创建时间', dataIndex: 'created_at', width: 180, render: (v: string) => formatTimezone(v) },
       { title: '排队', dataIndex: 'wait_duration', width: 90, align: 'right' as const, render: (v: number, r: BuildRun) => <span style={{ color: getDurationColor(r.wait_duration, avgWait, maxWait), fontVariantNumeric: 'tabular-nums' }}>{fmtDuration(v)}</span> },
       { title: '执行', dataIndex: 'exec_duration', width: 90, align: 'right' as const, render: (v: number, r: BuildRun) => <span style={{ color: getDurationColor(r.exec_duration, avgWall, maxWall), fontVariantNumeric: 'tabular-nums' }}>{fmtDuration(v)}</span> },
-      { title: '总耗时', dataIndex: 'wall_duration', width: 90, align: 'right' as const, render: (v: number, r: BuildRun) => <span style={{ color: getDurationColor(r.wall_duration, avgWall, maxWall), fontVariantNumeric: 'tabular-nums' }}>{fmtDuration(v)}</span> },
+      { title: '总耗时', dataIndex: 'wall_duration', width: 110, align: 'right' as const, render: (v: number, r: BuildRun) => <Space size={4}><span style={{ color: getDurationColor(r.wall_duration, avgWall, maxWall), fontVariantNumeric: 'tabular-nums' }}>{fmtDuration(v)}</span>{r.duration_inconsistent && <Tag color="orange">待修复</Tag>}</Space> },
       { title: 'Job数', dataIndex: 'num_jobs', width: 60, align: 'right' as const, render: (v: number) => <span style={{ fontVariantNumeric: 'tabular-nums' }}>{v}</span> },
     ]
   }, [avgWait, maxWait, avgWall, maxWall])
@@ -621,7 +621,12 @@ export default function ReleaseManagement() {
         backgroundColor: chartPalette.tooltipBg,
         borderColor: chartPalette.tooltipBorder,
         textStyle: { color: chartPalette.text },
-        formatter: (params) => { const item = Array.isArray(params) ? params[0] : params; const idx = item.dataIndex; return `${item.name}<br/>排队 ${fmtDuration(timeline[idx].wait)}<br/>执行 ${fmtDuration(timeline[idx].exec)}<br/>合计 ${fmtDuration(timeline[idx].wall)}`; },
+        formatter: (params) => {
+          const item = Array.isArray(params) ? params[0] : params
+          const idx = item.dataIndex
+          const point = timeline[idx]
+          return `${item.name}<br/>排队 ${fmtDuration(point.wait)}<br/>执行 ${fmtDuration(point.exec)}<br/>合计 ${fmtDuration(point.wall)}${point.duration_inconsistent ? '<br/><span style="color:#d46b08;">原始耗时字段不一致，已按时间戳归一展示</span>' : ''}`;
+        },
       },
       legend: { data: ['排队等待', '实际执行'], top: 0, textStyle: { fontSize: 11, color: chartPalette.textSecondary } },
       grid: { left: 50, right: 16, top: 36, bottom: 40 },
