@@ -5,10 +5,11 @@ from uuid import uuid4
 
 import pytest
 from database.migrations.mysql_schema import _widen_ci_payload
-from infrastructure.persistence.models import CIJob, CIResult
 from sqlalchemy import Column, MetaData, Table, select, text
 from sqlalchemy.dialects import mysql, sqlite
 from tests.mysql_test_db import create_test_engine
+
+from infrastructure.persistence.models import CIJob, CIResult
 
 
 @pytest.mark.parametrize("model", [CIResult, CIJob])
