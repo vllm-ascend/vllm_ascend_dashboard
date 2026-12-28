@@ -628,6 +628,7 @@
   "GET /api/v1/runners/jobs": "runner.read",
   "GET /api/v1/runners/instances/{runner_name}/jobs": "runner.read",
   "POST /api/v1/runners/snapshots": "runner.capture",
+  "POST /api/v1/runners/refresh": "runner.capture",
   "GET /api/v1/runners/trend": "runner.read",
   "GET /api/v1/runners/capacity": "runner.read",
   "GET /api/v1/runners/diagnostics/crd-sample": "runner.sample",
