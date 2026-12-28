@@ -111,6 +111,16 @@ class FailureAnalysisService:
         self.file_store = FailureAnalysisFileStore()
 
     @staticmethod
+    def _extract_ledger_is_ci_issue(analysis: JobFailureAnalysis | None) -> bool | None:
+        ledger = getattr(analysis, "evidence_ledger", None)
+        if not isinstance(ledger, dict):
+            return None
+        cls = ledger.get("classification")
+        if isinstance(cls, dict) and isinstance(cls.get("is_ci_issue"), bool):
+            return cls["is_ci_issue"]
+        return None
+
+    @staticmethod
     async def _sync_problem_category_to_daily_failure(
         db: AsyncSession,
         *,
@@ -118,22 +128,25 @@ class FailureAnalysisService:
         run_id: int,
         workflow_name: str,
         job_name: str,
-        problem_category: str | None,
+        problem_category: str | None = None,
         is_ci_issue: bool | None = None,
     ) -> int:
-        """Copy AI analysis category and initial CI-issue verdict to daily_failure_records.
+        """Sync AI initial CI-issue verdict to ``daily_failure_records`` without touching ``problem_category``.
 
-        GitHub's job id is the stable identity. The run/workflow/job tuple is
-        only a compatibility fallback for historical rows without ``job_id``.
-        Manual edits to ``is_ci_issue`` (when ``updated_by`` is set and value is
-        already populated) are preserved rather than overwritten by re-analysis.
+        ``DailyFailureRecord.problem_category``（「实际问题分类」）is reserved for human
+        confirmation and explicit deterministic rules (such as ``cancelled`` jobs).
+        AI-predicted categories are shown strictly in the「AI分析报告（仅供参考）」column
+        and must never overwrite or auto-fill ``problem_category``.
         """
-        category = str(problem_category or "").strip()
-        if not category and is_ci_issue is None:
+        _ = problem_category
+        if is_ci_issue is None:
             return 0
 
         result = await db.execute(
-            select(DailyFailureRecord).where(DailyFailureRecord.job_id == job_id)
+            select(DailyFailureRecord).where(
+                DailyFailureRecord.job_id == job_id,
+                DailyFailureRecord.deleted_at.is_(None),
+            )
         )
         records = result.scalars().all()
         if not records:
@@ -143,34 +156,25 @@ class FailureAnalysisService:
                     DailyFailureRecord.run_id == run_id,
                     DailyFailureRecord.workflow_name == workflow_name,
                     DailyFailureRecord.job_name == job_name,
+                    DailyFailureRecord.deleted_at.is_(None),
                 )
             )
             records = fallback_result.scalars().all()
 
         changed = 0
         for record in records:
+            if getattr(record, "deleted_at", None) is not None:
+                continue
             if (getattr(record, "conclusion", None) or "").strip().lower() == "cancelled":
                 continue
-            row_changed = False
             updated_by = (getattr(record, "updated_by", None) or "").strip()
-            if category and (
-                not (getattr(record, "problem_category", None) or "").strip() or not updated_by
-            ):
-                if getattr(record, "problem_category", None) != category:
-                    record.problem_category = category
-                    row_changed = True
-            if is_ci_issue is not None and (
-                getattr(record, "is_ci_issue", None) is None or not updated_by
-            ):
+            if getattr(record, "is_ci_issue", None) is None or not updated_by:
                 if getattr(record, "is_ci_issue", None) != is_ci_issue:
                     record.is_ci_issue = is_ci_issue
-                    row_changed = True
-            if row_changed:
-                changed += 1
+                    changed += 1
         if changed:
             logger.info(
-                "Synced failure-analysis category=%r is_ci_issue=%r to %d daily record(s) for job %s",
-                category,
+                "Synced failure-analysis is_ci_issue=%r to %d daily record(s) for job %s (actual problem_category untouched)",
                 is_ci_issue,
                 changed,
                 job_id,
@@ -412,7 +416,7 @@ class FailureAnalysisService:
                 run_id=job.run_id,
                 workflow_name=canonical_workflow_name,
                 job_name=job.job_name,
-                problem_category=existing.problem_category,
+                is_ci_issue=self._extract_ledger_is_ci_issue(existing),
             )
             if changed:
                 await db.commit()
@@ -457,7 +461,7 @@ class FailureAnalysisService:
                     run_id=job.run_id,
                     workflow_name=canonical_workflow_name,
                     job_name=job.job_name,
-                    problem_category=target.problem_category,
+                    is_ci_issue=self._extract_ledger_is_ci_issue(dedup_match),
                 )
                 await db.commit()
                 await db.refresh(target)
@@ -640,7 +644,6 @@ class FailureAnalysisService:
                 run_id=job.run_id,
                 workflow_name=canonical_workflow_name,
                 job_name=job.job_name,
-                problem_category=analysis.problem_category,
                 is_ci_issue=structured.is_ci_issue,
             )
 

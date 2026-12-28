@@ -4503,7 +4503,7 @@ async def _queue_failed_job(job_id: int, current_user, db: DbSession, force: boo
             run_id=job.run_id,
             workflow_name=canonical_workflow_name,
             job_name=job.job_name,
-            problem_category=existing.problem_category,
+            is_ci_issue=service._extract_ledger_is_ci_issue(existing),
         )
         if changed:
             await db.commit()

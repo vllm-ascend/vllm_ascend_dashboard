@@ -25,7 +25,6 @@ from infrastructure.persistence.models import (
     CIJob,
     CIResult,
     DailyFailureRecord,
-    JobFailureAnalysis,
     NightlyTestCase,
 )
 from infrastructure.persistence.run_attempts import (
@@ -416,30 +415,8 @@ class NightlyDataCollector:
             for record in existing_records
         }
 
-        # Failure analysis and daily materialization can finish in either
-        # order. Load completed categories once to avoid an N+1 query while
-        # enriching newly-created and existing daily records.
-        tracked_job_ids = {job.job_id for job in tracked_jobs if job.job_id is not None}
-        analyses_by_job_id: dict[int, JobFailureAnalysis] = {}
-        analyses_by_run_job: dict[tuple[int, str, str], JobFailureAnalysis] = {}
-        if tracked_job_ids:
-            analysis_result = await self.db.execute(
-                select(JobFailureAnalysis).where(
-                    JobFailureAnalysis.job_id.in_(tracked_job_ids),
-                    JobFailureAnalysis.analysis_status.in_(["completed", "reused"]),
-                )
-            )
-            for analysis in analysis_result.scalars().all():
-                if not analysis.problem_category:
-                    continue
-                analyses_by_job_id[analysis.job_id] = analysis
-                analyses_by_run_job[
-                    (analysis.run_id, analysis.workflow_name, analysis.job_name)
-                ] = analysis
-
         new_count = 0
         corrected_count = 0
-        category_sync_count = 0
         for job in tracked_jobs:
             report_date = self._report_date_for_job(
                 job,
@@ -477,12 +454,6 @@ class NightlyDataCollector:
                     (job.run_id, job.workflow_name, job.job_name)
                 )
 
-            analysis = analyses_by_job_id.get(job.job_id)
-            if analysis is None:
-                analysis = analyses_by_run_job.get(
-                    (job.run_id, job.workflow_name, job.job_name)
-                )
-            problem_category = analysis.problem_category if analysis else None
             github_url = (
                 f"https://github.com/{settings.GITHUB_OWNER}/{settings.GITHUB_REPO}"
                 f"/actions/runs/{job.run_id}/job/{job.job_id}"
@@ -554,14 +525,6 @@ class NightlyDataCollector:
                         existing.source_branch = branch
                         existing_by_key[target_key] = existing
                         corrected_count += 1
-                if (
-                    (getattr(existing, "conclusion", None) or "").strip().lower() != "cancelled"
-                    and problem_category
-                    and not getattr(existing, "updated_by", None)
-                    and existing.problem_category != problem_category
-                ):
-                    existing.problem_category = problem_category
-                    category_sync_count += 1
                 existing_keys.add(key)
                 # Only newly created rows or existing rows newly upgraded from
                 # a non-failure conclusion (e.g. cancelled -> rerun failure)
@@ -593,7 +556,7 @@ class NightlyDataCollector:
                 deployment_type=snapshot.deployment_type,
                 processing_status="未处理",
                 is_ci_issue=True if is_cancelled else None,
-                problem_category=CANCELLED_JOB_CATEGORY if is_cancelled else problem_category,
+                problem_category=CANCELLED_JOB_CATEGORY if is_cancelled else None,
                 notes=CANCELLED_JOB_NOTE if is_cancelled else None,
                 github_job_url=github_url,
             )
@@ -612,14 +575,13 @@ class NightlyDataCollector:
             existing_by_run_job[(job.run_id, job.workflow_name, job.job_name)] = record
             new_count += 1
 
-        if new_count or corrected_count or category_sync_count or purged_count:
+        if new_count or corrected_count or purged_count:
             await self.db.commit()
         logger.info(
             "Daily failure materialization completed: %d new, %d corrected, "
-            "%d categories synced, %d stale /nightly rows removed from %d tracked jobs",
+            "%d stale /nightly rows removed from %d tracked jobs",
             new_count,
             corrected_count,
-            category_sync_count,
             purged_count,
             len(tracked_jobs),
         )

@@ -390,6 +390,7 @@ def test_populate_daily_failure_records_uses_persisted_workflow_not_job_raw_name
     assert len(db.added) == 1
     assert isinstance(db.added[0], DailyFailureRecord)
     assert db.added[0].job_id == 123
+    assert db.added[0].problem_category is None
     assert collector.last_materialized_job_ids == {123}
 
 
