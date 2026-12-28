@@ -42,6 +42,7 @@ def builtin_permissions(role: str) -> set[str]:
             "upstream.summary",
             "issue.summary",
             "code.summary",
+            "main2main.read",
             "daily.overview.read",
             "ci.failure.read",
             "ci.failure.update",

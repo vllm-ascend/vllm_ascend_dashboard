@@ -26,4 +26,5 @@ Tag 按版本号比较方向。目标版本低于起点时，接口返回 `is_ro
 - 标准迁移入口 `database/migrations/migrate.py` 调用 `create_tables_with_latest_schema()`，根据 ORM 元数据创建 `main2main_upgrades`。同步状态存入 `project_dashboard_config` 的 `main2main_upgrades` 键。生产环境遵守[项目升级指南](production-upgrade-guide.md)。
 - Scheduler 启动时排队一次，之后每 10 分钟调度 `main2main_sync`。全局只允许一项活跃任务。Collector 检查两份基线和上游 main，最新正式 Release 通常每 30 分钟检查一次，基线 Tag 变化时立即检查。
 - 首次优先发布最近进展，再从 Ascend 本地镜像回溯合入记录。每轮核对使用本轮读取基线时的 Ascend main 提交 SHA。若镜像落后，Collector 先获取该提交，再按该 SHA 从新到旧分批入库。只有成功核对后才开始计算下一次核对的 24 小时间隔。取不到提交或镜像历史不完整时，保留已入库数据，页面提示失败，下一轮调度继续尝试。
-- `GET /api/v1/project-dashboard/main2main/upgrades` 仅查询数据库。页面每分钟刷新，手动刷新也只读取最新快照。需独立权限 `main2main.read`，默认管理员和超管可见，已有定制权限按需在权限中心配置。
+- `GET /api/v1/project-dashboard/main2main/upgrades` 仅查询数据库。页面每分钟刷新，手动刷新也只读取最新快照。
+- 菜单和接口共用 `main2main.read` 只读权限。社区成员、管理员和超级管理员登录后默认可查看 Commit 和 Tag 升级记录。已在权限中心定制的角色沿用现有授权，如需开放，请在对应角色中勾选「查看 Main2Main 升级」。

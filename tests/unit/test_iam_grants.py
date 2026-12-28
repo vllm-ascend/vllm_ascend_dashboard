@@ -246,6 +246,27 @@ async def test_builtin_menu_changes_reach_existing_sessions(iam, monkeypatch):
     assert latest["before"]["permissions"] == permissions and latest["after"]["permissions"] == []
 
 
+async def test_main2main_read_follows_member_policy_in_existing_session(iam, monkeypatch):
+    from api.main import create_app
+    from api.v1 import project_dashboard
+
+    app = create_app()
+    app.dependency_overrides[get_db] = lambda: iam.db
+    read = AsyncMock(return_value={"history": []})
+    monkeypatch.setattr(project_dashboard, "read_upgrades", read)
+    pair = await begin_session(iam.db, iam.db.sync.get(User, 2))
+    auth = {"Authorization": f"Bearer {pair['access_token']}"}
+    path = "/api/v1/project-dashboard/main2main/upgrades"
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        assert (await client.get(path)).status_code == 401
+        assert (await client.get(path, headers=auth)).status_code == 200
+        restricted = [code for code in MEMBER_DEFAULTS if code != "main2main.read"]
+        preview = await approve(iam.client, role(builtin=True, code="user", name="社区成员", permissions=restricted))
+        assert preview["removed"] == ["main2main.read"]
+        assert (await client.get(path, headers=auth)).status_code == 403
+    read.assert_awaited_once()
+
+
 async def test_member_can_be_restricted_to_own_records_without_losing_read_or_update(iam):
     user = iam.db.sync.get(User, 2)
     original = await effective_access(iam.db, user)

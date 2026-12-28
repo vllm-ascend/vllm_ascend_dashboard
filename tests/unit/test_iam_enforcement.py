@@ -32,11 +32,6 @@ def test_every_registered_api_has_an_explicit_policy():
     assert len(menus) == len(set(menus.values())) == 42
     assert all(code.endswith(".read") and code in builtin_permissions("super_admin") for code in menus.values())
     assert sum(code in builtin_permissions("admin") for code in menus.values()) == 37
-    assert menus["/main2main/upgrades"] == "main2main.read"
-    assert ROUTE_PERMISSIONS["GET /api/v1/project-dashboard/main2main/upgrades"] == "main2main.read"
-    assert REQUIRED["main2main.read"] == {"main2main.read"}
-    assert "main2main.read" in builtin_permissions("admin")
-    assert "main2main.read" not in builtin_permissions("user")
     paths = create_app().openapi()["paths"]
     methods = {"get", "post", "patch", "put", "delete", "head", "options"}
     actual = {f"{m.upper()} {path}" for path, spec in paths.items() for m in spec if m in methods}
@@ -60,6 +55,11 @@ def test_member_defaults_allow_overview_metrics_selected_summaries_and_single_fa
         "/issue-board", "/code-metrics",
     }
     member = builtin_permissions("user")
+    assert menus["/main2main/upgrades"] == "main2main.read"
+    assert ROUTE_PERMISSIONS["GET /api/v1/project-dashboard/main2main/upgrades"] == "main2main.read"
+    assert REQUIRED["main2main.read"] == {"main2main.read"}
+    assert "main2main.read" in builtin_permissions("admin")
+    assert "main2main.read" in member
     summary_routes = {}
     for path, page in summaries.items():
         code = page["permission"]
@@ -74,7 +74,7 @@ def test_member_defaults_allow_overview_metrics_selected_summaries_and_single_fa
     # The CI report remains a delegable page, but is no longer a member default.
     default_summaries = {route: code for route, code in summary_routes.items() if code != "ci.report.summary"}
     assert member == {
-        "home.read", "home.metrics", "daily.overview.read",
+        "home.read", "home.metrics", "daily.overview.read", "main2main.read",
         "ci.failure.read", "ci.failure.update", "ci.failure.update_all",
         *default_summaries.values(),
     }
@@ -82,6 +82,7 @@ def test_member_defaults_allow_overview_metrics_selected_summaries_and_single_fa
     assert {route for route, code in ROUTE_PERMISSIONS.items() if code in member} == {
         *OVERVIEW_ROUTES,
         *default_summaries,
+        "GET /api/v1/project-dashboard/main2main/upgrades",
         "GET /api/v1/daily-pipeline/overview",
         "GET /api/v1/ci/daily-failures",
         "GET /api/v1/ci/daily-failures/paginated",
