@@ -53,8 +53,12 @@ WEEKLY_PREFIX = "upstream_cases_"
 VERSION_RE = re.compile(r"^v\d+(?:\.\d+)*$", re.IGNORECASE)
 WEEKLY_TS_RE = re.compile(r"(\d{14})")
 
-# vllm-ascend 仓库里记录「已上线 CI 的用例全集」的配置
-UPSTREAM_CI_CONFIG_PATH = ".github/workflows/scripts/upstream_config.yaml"
+# vllm-ascend 仓库里记录「已上线 CI 的用例全集」的配置。
+# 2026-12 上游把该文件从 scripts/ 挪到了 configs/，两个位置都兼容。
+UPSTREAM_CI_CONFIG_PATHS = (
+    ".github/workflows/configs/upstream_config.yaml",
+    ".github/workflows/scripts/upstream_config.yaml",
+)
 
 # 「是否已删除」列可能出现的真值写法
 REMOVED_TRUE_VALUES = {"是", "yes", "y", "true", "1"}
@@ -507,7 +511,8 @@ class UpstreamTestCollector:
 
         做法：
         1. 用 CSV 文件名时间戳匹配出对应的那次定时 CI（取该时间点之前最近的一次）；
-        2. 读该 CI 提交下 vllm-ascend 仓库的 ``.github/workflows/scripts/upstream_config.yaml``，
+        2. 读该 CI 提交下 vllm-ascend 仓库的 ``upstream_config.yaml``（configs/ 或
+           scripts/ 目录，2026-12 上游把它从 scripts/ 挪到了 configs/），
            也就是已上线 CI 的用例全集；
         3. CSV 里没有出现的用例都视为通过。
 
@@ -537,12 +542,22 @@ class UpstreamTestCollector:
         if not head_sha:
             return {"available": False, "reason": "本周 CI 运行记录缺少提交 SHA"}
 
-        response = await client.get(
-            f"/repos/{ci_owner}/{ci_repo}/contents/{UPSTREAM_CI_CONFIG_PATH}",
-            params={"ref": head_sha},
-        )
-        response.raise_for_status()
-        payload = response.json() or {}
+        payload: dict[str, Any] | None = None
+        for config_path in UPSTREAM_CI_CONFIG_PATHS:
+            response = await client.get(
+                f"/repos/{ci_owner}/{ci_repo}/contents/{config_path}",
+                params={"ref": head_sha},
+            )
+            if response.status_code == 404:
+                continue
+            response.raise_for_status()
+            payload = response.json() or {}
+            break
+        if payload is None:
+            return {
+                "available": False,
+                "reason": "未找到 upstream_config.yaml（configs/ 与 scripts/ 下都不存在）",
+            }
         encoded = payload.get("content") or ""
         try:
             config_text = base64.b64decode(encoded).decode("utf-8")

@@ -628,3 +628,38 @@ async def test_collection_fills_passed_cases_from_ci_config(monkeypatch) -> None
     assert result["weekly_summary"]["passed"] == 3
     assert result["weekly_summary"]["failed"] == 1
     assert result["local_case_summary"]["totals"]["total"] > 0
+
+
+@pytest.mark.asyncio
+async def test_weekly_config_lookup_falls_back_to_scripts_path() -> None:
+    calls: list[str] = []
+    config_content = base64.b64encode(UPSTREAM_CONFIG_YAML.encode("utf-8")).decode()
+
+    def respond(request):
+        calls.append(request.url.path)
+        if "/workflows/configs/" in request.url.path:
+            return httpx.Response(404, json={"message": "Not Found"})
+        return httpx.Response(200, json={"content": config_content, "encoding": "base64"})
+
+    async with httpx.AsyncClient(
+        transport=httpx.MockTransport(respond), base_url="https://api.github.com"
+    ) as client:
+        result = await UpstreamTestCollector().fetch_weekly_passed_paths(
+            client,
+            ci_summary={
+                "recent_scheduled": [
+                    {"id": 1, "created_at": "2026-12-05T16:00:00Z", "head_sha": "abc"}
+                ]
+            },
+            weekly_file="upstream_cases_20261206000000.csv",
+        )
+
+    assert result["available"] is True
+    assert result["paths"] == {
+        "tests/v1/test_fail.py",
+        "tests/test_a.py",
+        "tests/v1/test_b.py",
+        "tests/pr_only/test_pr_subset.py",
+    }
+    assert any("/workflows/configs/" in call for call in calls)
+    assert any("/workflows/scripts/" in call for call in calls)
