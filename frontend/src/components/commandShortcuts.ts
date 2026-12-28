@@ -63,6 +63,7 @@ export const DEFAULT_RECOMMENDED_PATHS: readonly string[] = [
 const ROUTE_KEYWORDS: Record<string, readonly string[]> = {
   '/': ['home', 'dashboard', 'workspace', 'overview', '首页', '工作台', '总览', '运营总览'],
   '/project': ['project', 'github', 'commit', 'activity', 'repo', '项目', '动态', '提交'],
+  '/main2main/upgrades': ['main2main', 'm2m', 'commit', 'tag', '升级', '适配', '版本'],
   '/pr-pipeline': ['pr', 'pull request', 'pipeline', 'merge', 'kanban', '评审', '合入', '流水线'],
   '/ci/config': ['ci', 'config', 'rule', 'workflow', '配置', '规则', '关注'],
   '/ci/daily-report': ['ci', 'report', 'daily', 'summary', '综合报告', '日报'],

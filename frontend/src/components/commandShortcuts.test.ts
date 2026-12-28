@@ -78,6 +78,7 @@ describe('commandPalette helpers', () => {
     expect(filterCommandItems(entries, 'runner')[0]?.path).toBe('/runners')
     expect(filterCommandItems(entries, 'smtp').some(item => item.path === '/admin/notifications')).toBe(true)
     expect(filterCommandItems(entries, 'ci 失败')[0]?.path).toBe('/ci/daily-failure')
+    expect(filterCommandItems(entries, 'm2m tag')[0]?.path).toBe('/main2main/upgrades')
     expect(filterCommandItems(entries, 'npu 算力').some(item => item.path === '/resources')).toBe(true)
     expect(filterCommandItems(entries, 'overview')[0]?.path).toBe('/')
     expect(filterCommandItems(entries, '运营总览')[0]?.path).toBe('/')

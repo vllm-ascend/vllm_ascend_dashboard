@@ -13,6 +13,7 @@ import {
   DeploymentUnitOutlined,
   ExperimentOutlined,
   GithubOutlined,
+  MergeOutlined,
   NotificationOutlined,
   PullRequestOutlined,
   PlayCircleOutlined,
@@ -81,6 +82,14 @@ const navigation: NavItem[] = [
         children: [
           { path: '/image-build', name: '镜像构建' },
           { path: '/image-build-monitor', name: '定时监控' },
+        ],
+      },
+      {
+        path: '/main2main',
+        icon: <MergeOutlined />,
+        name: 'main2main 专项',
+        children: [
+          { path: '/main2main/upgrades', name: 'Main2Main 升级' },
         ],
       },
       {

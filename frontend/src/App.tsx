@@ -53,6 +53,7 @@ const CIBoardConfig = lazy(() => import('./pages/CIBoardConfig'))
 const GitHubActivityDetail = lazy(() => import('./pages/GitHubActivityDetail'))
 const CommitAnalysisDetail = lazy(() => import('./pages/CommitAnalysisDetail'))
 const ProjectBoard = lazy(() => import('./pages/ProjectBoard'))
+const Main2MainUpgrades = lazy(() => import('./pages/Main2MainUpgrades'))
 const ContributorBoard = lazy(() => import('./pages/ContributorBoard'))
 const ContributorDetailPage = lazy(() => import('./pages/ContributorBoard').then((m) => ({ default: m.ContributorDetailPage })))
 const ProjectBoardConfig = lazy(() => import('./pages/ProjectBoardConfig'))
@@ -150,7 +151,7 @@ function PermissionBoundary() {
   if (summary) return <CommunityBoard key={summary.source} page={summary} />
   if (canVisit(path, can)) return <Outlet />
 
-  if (['/ci', '/workflow-actions', '/daily-pipeline', '/admin'].includes(path)) {
+  if (['/main2main', '/ci', '/workflow-actions', '/daily-pipeline', '/admin'].includes(path)) {
     const first = firstAllowedPage(can, path)
     if (first) {
       // 历史 tab 参数交给原组件解析，再由目标页执行精确权限检查。
@@ -424,6 +425,10 @@ function App() {
                   </Route>
                   {/* Project Dashboard */}
                   <Route path="project" element={<ProjectBoard />} />
+                  <Route path="main2main">
+                    <Route index element={<Navigate to="upgrades" replace />} />
+                    <Route path="upgrades" element={<Main2MainUpgrades />} />
+                  </Route>
                   {/* Contributor Board */}
                   <Route path="contributor-board" element={<ContributorBoard />} />
                   <Route path="contributor-board/detail/:login" element={<ContributorDetailPage />} />

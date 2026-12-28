@@ -1,5 +1,6 @@
 import { errorText, responseErrorText } from '../utils/requestError'
 import { useMemo, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { QueryFailure } from '../components/QueryFailure'
 import { LoadingState, RefreshProgress } from '../components/LoadingFeedback'
@@ -508,7 +509,10 @@ function ProjectBoard() {
                         <Text type="secondary">{versionsQuery.isLoading ? '加载中…' : '-'}</Text>
                       )}
                     </div>
-                    <span className="ws-kpi-meta">main 分支当前追踪版本</span>
+                    <span className="ws-kpi-meta">
+                      main 分支当前追踪版本
+                      {can('main2main.read') && <Link to="/main2main/upgrades?type=tag">查看 Tag 升级</Link>}
+                    </span>
                   </div>
 
                   <div className="ws-kpi-item">
@@ -530,7 +534,10 @@ function ProjectBoard() {
                         />
                       )}
                     </div>
-                    <span className="ws-kpi-meta">点击复制完整 Commit</span>
+                    <span className="ws-kpi-meta">
+                      点击复制完整 Commit
+                      {can('main2main.read') && <Link to="/main2main/upgrades?type=commit">查看 Commit 升级</Link>}
+                    </span>
                   </div>
 
                   <div className="ws-kpi-item ws-kpi-item--success">

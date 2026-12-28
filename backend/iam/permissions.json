@@ -121,6 +121,7 @@
   {"code":"image.monitor.send","name":"重发或测试告警","feature":"Workflow / 定时监控","level":"M","description":"发信前核验接收目标","requires":["image.monitor.read"]},
   {"code":"image.monitor.preview","name":"预览测试邮件","feature":"Workflow / 定时监控","level":"M","description":"仅运维及超管，执行前核验对象","requires":["image.monitor.read"]},
   {"code":"image.monitor.registry.internal","name":"查看内部镜像源","feature":"Workflow / 定时监控","level":"M","description":"蓝区 SWR、绿区 Harbor 等内部镜像地址","requires":["image.monitor.read"]},
+  {"code":"main2main.read","name":"查看 Main2Main 升级","feature":"main2main 专项 / Main2Main 升级","level":"O","description":"查看 Commit 和 Tag 升级进展、上游版本及历史合入记录","requires":[]},
   {"code":"daily.overview.read","name":"查看Daily / 概览","feature":"Daily / 概览","level":"O","description":"不因概览而放开配置和问题明细","requires":[]},
   {"code":"daily.config.read","name":"查看Daily / 配置","feature":"Daily / 配置","level":"O","description":"查看脱敏，触发与配置编辑分开","requires":[]},
   {"code":"daily.config.notify_view","name":"查看通知配置与消费记录","feature":"Daily / 配置","level":"M","description":"只返回脱敏结果","requires":["daily.config.read"]},

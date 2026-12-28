@@ -22,6 +22,7 @@ from infrastructure.clients.github_api import get_github_api_service
 from infrastructure.clients.github_cache import ensure_repo_cloned, get_github_cache
 from infrastructure.db.base import get_db
 from infrastructure.persistence.models import User
+from project_dashboard.main2main import read_upgrades
 from project_dashboard.service import get_project_dashboard_service
 
 logger = logging.getLogger(__name__)
@@ -67,6 +68,12 @@ async def get_releases(
         })
 
     return {"releases": result}
+
+
+@router.get("/main2main/upgrades")
+async def get_main2main_upgrades(db: Annotated[AsyncSession, Depends(get_db)]):
+    """查询已合入的升级历史与上次采集的上游进展。"""
+    return await read_upgrades(db)
 
 
 @router.get("/versions/main")

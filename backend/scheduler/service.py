@@ -349,6 +349,19 @@ class DataSyncScheduler:
         except Exception as e:
             logger.error(f"Failed to add PR pipeline sync job: {e}", exc_info=True)
 
+        # Offset the ten-minute checks from the daily 04:30 repository refresh.
+        try:
+            self.scheduler.add_job(
+                self._sync_main2main_job,
+                trigger=CronTrigger(minute="5-55/10", timezone=self._timezone),
+                id="main2main_sync",
+                name="Main2Main Upgrade Sync",
+                next_run_time=datetime.now(UTC),
+                replace_existing=True,
+            )
+        except Exception:
+            logger.exception("Failed to add Main2Main upgrade sync job")
+
         try:
             self.scheduler.add_job(
                 self._cleanup_logs_job,
@@ -1201,6 +1214,17 @@ class DataSyncScheduler:
             logger.info("Queued PR pipeline sync task %d", task_id)
         else:
             logger.info("PR pipeline sync is already queued or running")
+
+    @staticmethod
+    async def _sync_main2main_job() -> None:
+        from infrastructure.tasks.task_manager import TaskManager
+
+        # Initial backfill may span multiple ticks. Keep one active task across all nodes.
+        async with SessionLocal() as db:
+            await TaskManager.create_task(
+                db, "main2main_sync", {}, "main2main_sync:active", required_capability="python"
+            )
+            await db.commit()
 
     @staticmethod
     async def _cleanup_logs_job() -> None:

@@ -36,7 +36,7 @@ __all__ = [
     "DailyPipelineTriggerHistory", "DailyPipelineCollectionRun",
     "DailyPipelineCollectionNode", "DailyPipelineMergedPR", "GitHubOperation",
     "WorkflowConfig", "PerformanceData", "JobOwner", "NightlyTestCase", "ModelFoMapping", "ModelFoMaster",
-    "ModelSyncConfig", "ProjectDashboardConfig", "KubernetesClusterConfig",
+    "ModelSyncConfig", "ProjectDashboardConfig", "Main2MainUpgrade", "KubernetesClusterConfig",
     "DailyPR", "DailyIssue", "DailyCommit", "DailySummary", "LLMProviderConfig",
     "DailyReportHistory", "ResourceNpuMetrics", "JobFailureAnalysis", "CIAnalysisEvaluation",
     "ResourceNodeMetrics",
@@ -675,6 +675,21 @@ class ModelSyncConfig(Base):
     last_sync_at = Column(TIMESTAMP)  # 上次同步时间
     created_at = Column(TIMESTAMP, default=lambda: datetime.now(UTC))
     updated_at = Column(TIMESTAMP, default=lambda: datetime.now(UTC), onupdate=lambda: datetime.now(UTC))
+
+
+class Main2MainUpgrade(Base):
+    """One merged Ascend PR can advance either or both upstream baselines."""
+    __tablename__ = "main2main_upgrades"
+
+    kind = Column(String(8), primary_key=True)
+    merge_sha = Column(String(40), primary_key=True)
+    pr_number = Column(Integer, nullable=False)
+    author = Column(String(100), nullable=False)
+    merged_at = Column(DateTime, nullable=False, index=True)
+    from_ref = Column(String(128), nullable=False)
+    to_ref = Column(String(128), nullable=False)
+    from_time = Column(DateTime)
+    to_time = Column(DateTime)
 
 
 class ProjectDashboardConfig(Base):

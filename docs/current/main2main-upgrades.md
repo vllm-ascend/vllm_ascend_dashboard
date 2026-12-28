@@ -1,0 +1,29 @@
+# Main2Main 升级
+
+入口为「研发交付 → main2main 专项 → Main2Main 升级」。「main2main 专项」与「Workflow」同级，排在「Workflow」和「Daily 流水线」之间。默认显示 Commit 历史，链接 `/main2main/upgrades?type=tag` 可直接查看 Tag 历史。两张概览卡片始终可见。后续专项页面可在 `/main2main` 下与升级页并列，独立授权。
+
+离线 HTML 预览内嵌生成时的数据，刷新仍显示同一份快照。正式页面通过接口读取数据库中已采集的记录，历史范围不受预览日期限制。部署时无需上传预览文件或手动导入其中的数据。
+
+## 数据口径
+
+| 项目 | Commit 升级 | Tag 升级 |
+| --- | --- | --- |
+| Ascend main 的当前基线 | `.github/vllm-main-verified.commit` | `.github/vllm-release-tag.commit` |
+| 上游时间 | vLLM 目标提交的 `committer.date` | 对应 GitHub Release 的 `published_at` |
+| 上游最新 | vLLM main 当前提交 | vLLM 最新正式 Release |
+| 差距 | 基线是上游最新提交的祖先时显示落后提交数和两个提交的时间差 | 两个 Tag 是否一致 |
+
+每条记录按合入提交与第一父提交的基线差异生成。仅统计合入 Ascend main、合入 SHA 与变更提交一致的 PR。按升级类型和合入 SHA 去重，同一 PR 同时变更两份基线时各记录一次。仅修改标题、标签或 CI 的 PR 不计入。旧版从 `docs/source/conf.py` 的两个字面量字段回溯，基线迁移和首次初始化不计升级。
+
+Commit 卡片的落后时间为上游 main 最新提交的 `committer.date` 减去当前已适配提交的 `committer.date`。仅在 `ahead_by` 为正且基线是上游最新提交的祖先时显示。时间缺失或倒序时只显示提交数。
+
+Tag 按版本号比较方向。目标版本低于起点时，接口返回 `is_rollback: true`。回退保留在历史列表，单独计数，不计入升级次数和适配耗时。再次升到原版本时按一次升级统计。筛选后仅统计匹配记录。
+
+适配耗时为 PR 的 `merged_at` 减去适配终点的上游时间。落后时间和适配耗时均按分钟四舍五入。缺少正式发布时间时不以 Commit 时间代替。数据以 UTC 存储，日期过滤及页面展示使用北京时间。
+
+## 同步与访问
+
+- 标准迁移入口 `database/migrations/migrate.py` 调用 `create_tables_with_latest_schema()`，根据 ORM 元数据创建 `main2main_upgrades`。同步状态存入 `project_dashboard_config` 的 `main2main_upgrades` 键。生产环境遵守[项目升级指南](production-upgrade-guide.md)。
+- Scheduler 启动时排队一次，之后每 10 分钟调度 `main2main_sync`。全局只允许一项活跃任务。Collector 检查两份基线和上游 main，最新正式 Release 通常每 30 分钟检查一次，基线 Tag 变化时立即检查。
+- 首次优先发布最近进展，再从 Ascend 本地镜像回溯合入记录。每轮核对使用本轮读取基线时的 Ascend main 提交 SHA。若镜像落后，Collector 先获取该提交，再按该 SHA 从新到旧分批入库。只有成功核对后才开始计算下一次核对的 24 小时间隔。取不到提交或镜像历史不完整时，保留已入库数据，页面提示失败，下一轮调度继续尝试。
+- `GET /api/v1/project-dashboard/main2main/upgrades` 仅查询数据库。页面每分钟刷新，手动刷新也只读取最新快照。需独立权限 `main2main.read`，默认管理员和超管可见，已有定制权限按需在权限中心配置。

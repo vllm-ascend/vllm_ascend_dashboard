@@ -46,11 +46,15 @@ describe('workspace authorization', () => {
     expect(firstAllowedPage(can, '/ci')).toBe('/ci/daily-failure')
     expect(firstAllowedPage(can, '/workflow-actions')).toBe('/workflow-actions/logs')
     expect(firstAllowedPage(can, '/daily-pipeline')).toBeUndefined()
+    expect(firstAllowedPage(can, '/main2main')).toBeUndefined()
+    expect(firstAllowedPage(permissionCheck(['main2main.read']), '/main2main')).toBe('/main2main/upgrades')
   })
 
   it.each([
     ['/github-activity/vllm', 'project'],
     ['/github-activity/ascend/commits/7f22', 'project'],
+    ['/main2main/upgrades?type=commit', 'main2main'],
+    ['/main2main/upgrades?type=tag', 'main2main'],
     ['/pr-pipeline/3', 'pr'],
     ['/ci/runs/42?view=summary#logs', 'ci.workflow'],
     ['/ci/jobs/123', 'ci.workflow'],

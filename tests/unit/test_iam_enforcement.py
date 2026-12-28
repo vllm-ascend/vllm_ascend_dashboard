@@ -29,9 +29,14 @@ OVERVIEW_ROUTES = {
 
 def test_every_registered_api_has_an_explicit_policy():
     menus = json.loads((Path(__file__).resolve().parents[2] / "frontend/src/permissions.json").read_text("utf-8"))
-    assert len(menus) == len(set(menus.values())) == 41
+    assert len(menus) == len(set(menus.values())) == 42
     assert all(code.endswith(".read") and code in builtin_permissions("super_admin") for code in menus.values())
-    assert sum(code in builtin_permissions("admin") for code in menus.values()) == 36
+    assert sum(code in builtin_permissions("admin") for code in menus.values()) == 37
+    assert menus["/main2main/upgrades"] == "main2main.read"
+    assert ROUTE_PERMISSIONS["GET /api/v1/project-dashboard/main2main/upgrades"] == "main2main.read"
+    assert REQUIRED["main2main.read"] == {"main2main.read"}
+    assert "main2main.read" in builtin_permissions("admin")
+    assert "main2main.read" not in builtin_permissions("user")
     paths = create_app().openapi()["paths"]
     methods = {"get", "post", "patch", "put", "delete", "head", "options"}
     actual = {f"{m.upper()} {path}" for path, spec in paths.items() for m in spec if m in methods}

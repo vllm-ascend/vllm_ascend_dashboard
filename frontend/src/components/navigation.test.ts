@@ -56,6 +56,22 @@ describe('workspace navigation', () => {
     }
   })
 
+  it('places Main2Main immediately after Workflow under delivery for authorized readers', () => {
+    const items = getNavigation(all)
+    const menu = getSectionMenu(items, 'delivery')
+    const workflow = menu.findIndex(item => item.name === 'Workflow')
+    expect(menu.slice(workflow, workflow + 3).map(item => item.key)).toEqual(['images', '/main2main', '/daily-pipeline'])
+    expect(getFirstLeafPath(menu[workflow + 1])).toBe('/main2main/upgrades')
+    expect(getPageContext(items, '/main2main/upgrades')).toMatchObject({
+      key: '/main2main/upgrades',
+      sectionKey: 'delivery',
+      parents: ['/main2main'],
+      titles: ['研发交付', 'main2main 专项', 'Main2Main 升级'],
+      isDetail: false,
+    })
+    expect(getSectionMenu(getNavigation(standard), 'delivery').map(item => item.key)).not.toContain('/main2main')
+  })
+
   it('drops empty groups and denies unregistered menu items even to privileged accounts', () => {
     const sample: NavItem[] = [
       {

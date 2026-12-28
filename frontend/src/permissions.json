@@ -13,6 +13,7 @@
   "/workflow-actions/logs": "actions.log.read",
   "/image-build": "image.build.read",
   "/image-build-monitor": "image.monitor.read",
+  "/main2main/upgrades": "main2main.read",
   "/daily-pipeline/overview": "daily.overview.read",
   "/daily-pipeline/configuration": "daily.config.read",
   "/daily-pipeline/cases": "daily.case.read",

@@ -105,6 +105,7 @@ class CollectorRunner:
             "ci_sync",
             "nightly_data_sync",
             "pr_sync",
+            "main2main_sync",
             "pr_historical_sync",
             "model_sync",
             "test_board_sync",
@@ -132,6 +133,8 @@ class CollectorRunner:
                 await self._run_nightly_data_sync(ctx, task_params)
             elif task_type == "pr_sync":
                 await self._run_pr_sync(ctx, task_params)
+            elif task_type == "main2main_sync":
+                await self._run_main2main_sync()
             elif task_type == "pr_historical_sync":
                 await self._run_pr_historical_sync(ctx, task_params)
             elif task_type == "failure_analysis":
@@ -650,6 +653,17 @@ class CollectorRunner:
                 raise RuntimeError(f"repository mirror refresh failed: {name}")
             repositories[name] = str(cache.cache_dir.resolve())
         logger.info("Repository mirror refresh task %d completed: %s", ctx.task_id, repositories)
+
+    @staticmethod
+    async def _run_main2main_sync() -> None:
+        from project_dashboard.main2main_sync import sync_main2main
+
+        async with SessionLocal() as db, GitHubClient() as github:
+            # Let the next scheduled tick resume instead of tying up a worker for an hour.
+            github.RATE_LIMIT_WAIT_LOOPS = 0
+            if not github.authenticated:
+                github.RATE_LIMIT_THRESHOLD = 1
+            await sync_main2main(db, github)
 
     async def _run_code_heatmap_sync(self, ctx: TaskContext, task_params: dict):
         """Synchronize the code heatmap via GitHub from the Collector role."""

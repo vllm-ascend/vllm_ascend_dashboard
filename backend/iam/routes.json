@@ -471,6 +471,7 @@
   "POST /api/v1/pr-pipeline/{pr_number}/diagnose": "pr.diagnose",
   "GET /api/v1/project-dashboard/releases": "project.read",
   "GET /api/v1/project-dashboard/versions/main": "project.read",
+  "GET /api/v1/project-dashboard/main2main/upgrades": "main2main.read",
   "GET /api/v1/project-dashboard/tags": "project.read",
   "GET /api/v1/project-dashboard/model-support-matrix": "project.read",
   "PUT /api/v1/project-dashboard/model-support-matrix": "project.matrix",
