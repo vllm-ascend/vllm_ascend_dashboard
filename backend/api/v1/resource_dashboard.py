@@ -4,7 +4,7 @@ from time import monotonic
 from typing import Annotated
 
 from fastapi import APIRouter, HTTPException, Query, status
-from sqlalchemy import select
+from sqlalchemy import delete, select
 
 from api.deps import CurrentAdminUser, CurrentUser, DbSession
 from contracts.schemas import (
@@ -22,7 +22,10 @@ from contracts.schemas import (
 )
 from infrastructure.clients.kubernetes_client import encrypt_kubeconfig
 from infrastructure.core.config import settings
-from infrastructure.persistence.models import KubernetesClusterConfig
+from infrastructure.persistence.models import (
+    KubernetesClusterConfig,
+    RunnerCollectionSnapshot,
+)
 from npu_queue.replay import load_dashboard_replay
 from resource_dashboard.cluster_inventory import build_inventory, query_routes, refresh_inventory
 from resource_dashboard.cluster_inventory_live import (
@@ -314,6 +317,11 @@ async def update_cluster(
 @router.delete("/clusters/{cluster_id}", response_model=Message)
 async def delete_cluster(db: DbSession, cluster_id: int, current_user: CurrentAdminUser):
     cluster = await _get_cluster(db, cluster_id)
+    await db.execute(
+        delete(RunnerCollectionSnapshot).where(
+            RunnerCollectionSnapshot.cluster_id == cluster_id
+        )
+    )
     await db.delete(cluster)
     await db.commit()
     return {"message": "集群配置已删除"}

@@ -285,3 +285,48 @@ def test_resource_dashboard_inventory_alias_handles_base_table() -> None:
         "ADD COLUMN `inventory_cluster_names` VARCHAR(500) NULL" in sql
         for sql in executed_sql
     )
+
+
+def test_runner_collection_snapshots_avoids_fk_to_view_backed_cluster_configs(monkeypatch) -> None:
+    import asyncio
+    from types import SimpleNamespace
+
+    from database.migrations import runner_collection_snapshots
+
+    from infrastructure.persistence.models import RunnerCollectionSnapshot
+
+    assert RunnerCollectionSnapshot.__table__.foreign_keys == set()
+
+    executed_sql: list[str] = []
+    responses = [
+        SimpleNamespace(scalar_one_or_none=lambda: None),  # table check
+        SimpleNamespace(),  # CREATE TABLE
+        SimpleNamespace(scalar_one_or_none=lambda: None),  # pending col check
+        SimpleNamespace(),  # ALTER pending
+        SimpleNamespace(scalar_one_or_none=lambda: None),  # completed col check
+        SimpleNamespace(),  # ALTER completed
+        SimpleNamespace(),  # INSERT migration_history
+    ]
+
+    class _FakeDB:
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *_args):
+            return False
+
+        async def execute(self, stmt, _params=None):
+            executed_sql.append(str(stmt))
+            return responses.pop(0)
+
+        async def commit(self):
+            return None
+
+    monkeypatch.setattr(runner_collection_snapshots, "SessionLocal", lambda: _FakeDB())
+
+    version = asyncio.run(runner_collection_snapshots.run())
+    assert version == runner_collection_snapshots.MIGRATION_VERSION
+    create_stmts = [sql for sql in executed_sql if "CREATE TABLE runner_collection_snapshots" in sql]
+    assert len(create_stmts) == 1
+    assert "FOREIGN KEY" not in create_stmts[0].upper()
+    assert "REFERENCES" not in create_stmts[0].upper()

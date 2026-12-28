@@ -29,10 +29,7 @@ async def run() -> str:
                         consecutive_failures INT NOT NULL DEFAULT 0,
                         last_error TEXT NULL,
                         payload JSON NULL,
-                        updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
-                        CONSTRAINT fk_runner_collection_cluster
-                            FOREIGN KEY (cluster_id) REFERENCES kubernetes_cluster_configs(id)
-                            ON DELETE CASCADE
+                        updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
                     )
                     """
                 )

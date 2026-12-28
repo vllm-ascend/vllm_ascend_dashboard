@@ -1744,11 +1744,10 @@ class RunnerCollectionSnapshot(Base):
 
     __tablename__ = "runner_collection_snapshots"
 
-    cluster_id = Column(
-        Integer,
-        ForeignKey("kubernetes_cluster_configs.id", ondelete="CASCADE"),
-        primary_key=True,
-    )
+    # Logical reference to kubernetes_cluster_configs.id without a DB-level FK:
+    # in multi-DB production deployments kubernetes_cluster_configs is a VIEW
+    # over collection_db, and MySQL rejects FOREIGN KEY constraints to views (1824).
+    cluster_id = Column(Integer, primary_key=True)
     cluster_name = Column(String(100), nullable=False)
     last_attempt_at = Column(TIMESTAMP, nullable=True)
     last_success_at = Column(TIMESTAMP, nullable=True)
