@@ -102,7 +102,7 @@ html {
 }
 
 .app-header-brand .brand-logo-image {
-  width: 144px;
+  width: 196px;
   height: auto;
 }
 
@@ -118,7 +118,7 @@ html {
   display: flex;
   align-items: stretch;
   height: 100%;
-  gap: 2px;
+  gap: 0;
   min-width: 0;
   overflow-x: auto;
   overscroll-behavior-x: contain;
@@ -202,7 +202,9 @@ html {
 }
 
 .app-header .header-search-button {
-  padding-inline: 10px 8px;
+  width: 232px;
+  justify-content: flex-start;
+  padding-inline: 12px 8px;
   gap: 8px;
   color: var(--text-secondary);
   font-size: 13px;
@@ -237,6 +239,7 @@ html {
 }
 
 .header-search-kbd {
+  margin-inline-start: auto;
   display: inline-flex;
   align-items: center;
   padding: 1px 5px;
@@ -792,7 +795,7 @@ html {
 /* Reserve room for every section, even with a long account name. */
 @container header-left (max-width: 780px) {
   .app-top-nav-item { padding-inline: 8px; gap: 5px; }
-  .app-header-brand .brand-logo-image { width: 128px; }
+  .app-header-brand .brand-logo-image { width: 164px; }
 }
 
 @container header-left (max-width: 680px) {
@@ -816,7 +819,7 @@ html {
   }
 
   .app-header-brand .brand-logo-image {
-    width: 124px;
+    width: 156px;
   }
 
   .app-header-left {
@@ -835,6 +838,10 @@ html {
 }
 
 @media (max-width: 1280px) {
+  .app-header .header-search-button {
+    width: 156px;
+  }
+
   .header-search-kbd {
     display: none;
   }
@@ -847,6 +854,7 @@ html {
 
   .app-header .header-search-button {
     width: 32px;
+    justify-content: center;
     padding: 0;
   }
 }
@@ -882,7 +890,7 @@ html {
   .app-header-brand { min-width: 0; flex: 0 1 auto; }
 
   .app-header-brand .brand-logo-image {
-    width: 104px;
+    width: 128px;
     max-width: 100%;
   }
 }
