@@ -24,7 +24,7 @@ from api.v1 import auth as auth_api
 from api.v1 import system_config as system_config_api
 from api.v1 import users as users_api
 from iam import guard
-from iam.catalog import ROUTE_PERMISSIONS
+from iam.catalog import PERMISSIONS, ROUTE_PERMISSIONS, builtin_permissions
 from iam.models import IAM_TABLES
 from iam.sessions import begin_session
 from infrastructure.core.rate_limiter import _rate_store
@@ -657,10 +657,12 @@ async def test_ssrf_blocks_disallowed_redirect_and_invalid_cdn_payloads(monkeypa
 
 
 def test_avatar_routes_registered_in_iam_catalog():
-    assert ROUTE_PERMISSIONS["PUT /api/v1/auth/me/profile"] == "session.authenticated"
-    assert ROUTE_PERMISSIONS["PUT /api/v1/auth/me/avatar"] == "session.authenticated"
-    assert ROUTE_PERMISSIONS["DELETE /api/v1/auth/me/avatar"] == "session.authenticated"
-    assert ROUTE_PERMISSIONS["GET /api/v1/auth/avatars/{user_id}"] == "session.authenticated"
+    assert ROUTE_PERMISSIONS["PUT /api/v1/auth/me/profile"] == "self.profile"
+    assert ROUTE_PERMISSIONS["PUT /api/v1/auth/me/avatar"] == "self.profile"
+    assert ROUTE_PERMISSIONS["DELETE /api/v1/auth/me/avatar"] == "self.profile"
+    assert ROUTE_PERMISSIONS["GET /api/v1/auth/avatars/{user_id}"] == "self.profile"
+    assert PERMISSIONS["self.profile"]["level"] == "N"
+    assert "self.profile" not in builtin_permissions("user")
 
 
 @pytest.mark.asyncio
