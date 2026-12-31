@@ -55,6 +55,7 @@ from database.migrations.image_build_trigger_record_details import (
 from database.migrations.image_build_trigger_records import run as migrate_image_build_trigger_records
 from database.migrations.image_build_trigger_tasks import run as migrate_image_build_trigger_tasks
 from database.migrations.image_build_source_ref_mode import run as migrate_image_build_source_ref_mode
+from database.migrations.image_transfer_tasks import run as migrate_image_transfer_tasks
 from database.migrations.notifications import (
     ensure_notification_contacts,
 )
@@ -167,6 +168,7 @@ async def run_upgrades() -> None:
     await migrate_image_build_collection()
     await migrate_image_build_config()
     await migrate_image_build_repository()
+    await migrate_image_transfer_tasks()
     await seed_daily_pipeline_config()
     await migrate_daily_trigger_history()
     await migrate_daily_collection()

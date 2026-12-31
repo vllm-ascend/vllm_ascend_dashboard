@@ -77,6 +77,7 @@ const navigation: NavItem[] = [
           { path: '/image-build', name: '镜像构建' },
           { path: '/image-build-overview', name: '日构建镜像' },
           { path: '/image-build-monitor', name: '定时监控' },
+          { path: '/image-transfer', name: '镜像传递' },
         ],
       },
       {

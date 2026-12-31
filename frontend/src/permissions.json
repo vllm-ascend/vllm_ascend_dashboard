@@ -15,6 +15,7 @@
   "/image-build": "image.build.read",
   "/image-build-monitor": "image.monitor.read",
   "/image-build-overview": "image.monitor.read",
+  "/image-transfer": "image.transfer.read",
   "/daily-pipeline/overview": "daily.overview.read",
   "/daily-pipeline/configuration": "daily.config.read",
   "/daily-pipeline/cases": "daily.case.read",

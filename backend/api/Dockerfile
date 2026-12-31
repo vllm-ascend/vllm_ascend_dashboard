@@ -18,7 +18,7 @@ RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
     --mount=type=cache,target=/var/lib/apt/lists,sharing=locked \
     apt-get -o Acquire::Retries=3 -o APT::Update::Error-Mode=any update \
     && apt-get -o Acquire::Retries=3 install -y --no-install-recommends \
-        curl ca-certificates git openssh-client procps cloc libstdc++6 libatomic1 \
+        curl ca-certificates git openssh-client procps cloc skopeo libstdc++6 libatomic1 \
         libcairo2 libpango-1.0-0 libpangocairo-1.0-0 libgdk-pixbuf-2.0-0 libffi-dev shared-mime-info fonts-noto-cjk \
     && useradd --uid 1000 --create-home --shell /bin/bash appuser \
     && mkdir -p /app/data /app/logs \
@@ -60,6 +60,7 @@ COPY backend/workflow_actions/ ./workflow_actions/
 COPY backend/failure_analysis/ ./failure_analysis/
 COPY backend/image_build/ ./image_build/
 COPY backend/image_build_monitor/ ./image_build_monitor/
+COPY backend/image_transfer/ ./image_transfer/
 COPY backend/test_board/ ./test_board/
 COPY backend/upstream_test/ ./upstream_test/
 COPY backend/model_sync/ ./model_sync/

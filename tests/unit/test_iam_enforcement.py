@@ -34,6 +34,7 @@ def test_every_registered_api_has_an_explicit_policy():
     # The overview is a second view of the monitor, not another permission grant.
     assert menus["/image-build-overview"] == menus["/image-build-monitor"] == "image.monitor.read"
     assert menus["/image-build"] == "image.build.read"
+    assert menus["/image-transfer"] == "image.transfer.read"
     assert menus.pop("/main2main/bugfix") == "session.authenticated"
     assert {path for path, permission in menus.items() if permission == "pr.read"} == {
         "/pr-pipeline", "/pr-pipeline/kanban", "/pr-pipeline/list",
@@ -45,8 +46,8 @@ def test_every_registered_api_has_an_explicit_policy():
     }
     assert "/admin/ci-board-config" not in menus
     assert not any(code.startswith("config.ci.") for code in PERMISSIONS)
-    assert len(menus) == 51
-    assert len(set(menus.values())) == 42
+    assert len(menus) == 52
+    assert len(set(menus.values())) == 43
     assert all(code.endswith(".read") and code in builtin_permissions("super_admin") for code in menus.values())
     paths = create_app().openapi()["paths"]
     methods = {"get", "post", "patch", "put", "delete", "head", "options"}

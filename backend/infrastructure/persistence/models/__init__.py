@@ -59,6 +59,7 @@ __all__ = [
     "ImageBuildMonitorTarget", "ImageBuildAlert", "ImageBuildRunAnalysis",
     "ImageBuildWorkflowDefinition",
     "ImageBuildCollectionRun", "ImageBuildConfig", "ImageBuildScheduledTask", "ImageBuildTriggerRecord", "ImageBuildTriggerTask",
+    "ImageTransferTask",
     "ReleaseThirdPartyVersion", "ReleaseThirdPartyBaseline",
     "ReleaseSnapshot", "ReleaseSnapshotItem", "ReleaseSnapshotItemSource",
     "ReleaseDependencyEdge", "ReleaseDependencyFallback",
@@ -101,6 +102,7 @@ from infrastructure.persistence.models.image_build_schedule import ImageBuildSch
 from infrastructure.persistence.models.image_build_trigger_record import ImageBuildTriggerRecord
 from infrastructure.persistence.models.image_build_trigger_task import ImageBuildTriggerTask
 from infrastructure.persistence.models.image_build_workflow import ImageBuildWorkflowDefinition
+from infrastructure.persistence.models.image_transfer_task import ImageTransferTask
 from infrastructure.persistence.models.notifications import (
     NotificationAction,
     NotificationContact,

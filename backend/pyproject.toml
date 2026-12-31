@@ -87,6 +87,7 @@ packages = [
     "failure_analysis",
     "image_build",
     "image_build_monitor",
+    "image_transfer",
     "infrastructure",
     "log_center",
     "main2main_bugfix",

@@ -12,6 +12,7 @@ const ROUTE_LOADERS: ReadonlyArray<readonly [string, Loader]> = [
   ['/image-build-monitor', () => import('../pages/ImageBuildMonitor')],
   ['/image-build-overview', () => import('../pages/ImageBuildOverview')],
   ['/image-build', () => import('../pages/ImageBuild')],
+  ['/image-transfer', () => import('../pages/ImageTransfer')],
   ['/daily-pipeline/overview', () => import('../pages/daily-pipeline/overview')],
   ['/daily-pipeline/configuration', () => import('../pages/daily-pipeline/configuration')],
   ['/daily-pipeline/cases', () => import('../pages/daily-pipeline/cases')],

@@ -46,6 +46,7 @@ from api.v1 import (
     iam,
     image_build,
     image_build_monitor,
+    image_transfer,
     issue_board,
     issue_diagnosis,
     logs,
@@ -437,6 +438,13 @@ async def lifespan(app: FastAPI):
     except Exception as e:
         logger.warning("Stale task recovery failed (non-fatal): %s", e)
 
+    try:
+        from image_transfer.service import recover_interrupted_transfers
+
+        await recover_interrupted_transfers()
+    except Exception as e:
+        logger.warning("Image transfer recovery failed (non-fatal): %s", e)
+
     async with github_audit_writer("api"), watch_daily_recommendations():
         yield
 
@@ -558,6 +566,11 @@ def create_app() -> FastAPI:
         image_build_monitor.router,
         prefix="/api/v1/image-build-monitor",
         tags=["镜像构建监控"],
+    )
+    app.include_router(
+        image_transfer.router,
+        prefix="/api/v1/image-transfer",
+        tags=["镜像传递"],
     )
     app.include_router(commit_analysis.router, prefix="/api/v1/commit-analysis", tags=["Commit 分析"])
     app.include_router(daily_pipeline.router, prefix="/api/v1")

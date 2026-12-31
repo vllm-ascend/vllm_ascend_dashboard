@@ -90,6 +90,7 @@ from database.migrations.image_build_trigger_record_details import (
 from database.migrations.image_build_trigger_records import run as migrate_image_build_trigger_records
 from database.migrations.image_build_trigger_tasks import run as migrate_image_build_trigger_tasks
 from database.migrations.image_build_workflows import run as migrate_image_build_workflows
+from database.migrations.image_transfer_tasks import run as migrate_image_transfer_tasks
 from database.migrations.upstream_test import run as migrate_upstream_test
 from database.migrations.model_fo_mapping_seed import run as migrate_model_fo_mapping_seed
 from database.migrations.mysql_schema import migrate as migrate_mysql_schema
@@ -310,6 +311,7 @@ async def migrate() -> None:
     await migrate_image_build_collection()
     await migrate_image_build_config()
     await migrate_image_build_repository()
+    await migrate_image_transfer_tasks()
     upstream_test_result = await migrate_upstream_test()
     await migrate_workflow_actions()
     await migrate_workflow_action_schedules()
