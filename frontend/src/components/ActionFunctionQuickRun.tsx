@@ -62,6 +62,8 @@ export function ParamFormFields({ params, namePrefix }: { params: FunctionParam[
   return (
     <>
       {params.map((param) => {
+        const fieldName = namePrefix ? [namePrefix, param.name] : param.name
+        const fieldKey = `${param.name}:${param.type}`
         const rules = param.required
           ? param.type === 'string' || param.type === 'text'
             ? [{ required: true, whitespace: true, message: `请填写${param.label}` }]
@@ -73,8 +75,8 @@ export function ParamFormFields({ params, namePrefix }: { params: FunctionParam[
         if (param.type === 'boolean') {
           return (
             <Form.Item
-              key={param.name}
-              name={param.name}
+              key={fieldKey}
+              name={fieldName}
               label={param.label}
               valuePropName="checked"
               extra={param.help}
@@ -87,8 +89,8 @@ export function ParamFormFields({ params, namePrefix }: { params: FunctionParam[
         if (param.type === 'select') {
           return (
             <Form.Item
-              key={param.name}
-              name={param.name}
+              key={fieldKey}
+              name={fieldName}
               label={param.label}
               rules={rules}
               extra={param.help}
@@ -108,8 +110,8 @@ export function ParamFormFields({ params, namePrefix }: { params: FunctionParam[
         if (param.type === 'integer' || param.type === 'number') {
           return (
             <Form.Item
-              key={param.name}
-              name={param.name}
+              key={fieldKey}
+              name={fieldName}
               label={param.label}
               rules={rules}
               extra={param.help}
@@ -126,8 +128,8 @@ export function ParamFormFields({ params, namePrefix }: { params: FunctionParam[
         if (param.type === 'text') {
           return (
             <Form.Item
-              key={param.name}
-              name={param.name}
+              key={fieldKey}
+              name={fieldName}
               label={param.label}
               rules={rules}
               extra={param.help}
@@ -142,8 +144,8 @@ export function ParamFormFields({ params, namePrefix }: { params: FunctionParam[
 
         return (
           <Form.Item
-            key={param.name}
-            name={namePrefix ? [namePrefix, param.name] : param.name}
+            key={fieldKey}
+            name={fieldName}
             label={param.label}
             rules={rules}
             extra={param.help}

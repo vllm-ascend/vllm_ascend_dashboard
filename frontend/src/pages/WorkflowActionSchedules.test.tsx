@@ -1,7 +1,9 @@
 import { describe, expect, it, vi } from 'vitest'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { Form } from 'antd'
 import WorkflowActionSchedules from './WorkflowActionSchedules'
+import { ParamFormFields, type FunctionParam } from '../components/ActionFunctionQuickRun'
 import type { CommandSchedule } from '../services/workflowActions'
 import { usePermissions } from '../hooks/usePermissions'
 
@@ -169,5 +171,63 @@ describe('command schedules page', () => {
     expect(fallback).toBeGreaterThan(releases)
     expect(html).toContain('手动')
     expect(html).toContain('删除分组')
+  })
+
+  it('binds all ParamFormFields types under namePrefix so select/boolean/number/text values are not dropped', () => {
+    const allTypeParams: FunctionParam[] = [
+      {
+        name: 'BRANCH',
+        label: '分支',
+        type: 'select',
+        required: true,
+        default: 'releases/v0.34.0',
+        options: [
+          { value: 'releases/v0.34.0', label: 'releases/v0.34.0' },
+          { value: 'releases/v0.36.0rc', label: 'releases/v0.36.0rc' },
+        ],
+      },
+      { name: 'DRY_RUN', label: '预演', type: 'boolean', required: false, default: false },
+      { name: 'RETRIES', label: '重试次数', type: 'integer', required: false, default: 1 },
+      { name: 'RATIO', label: '比例', type: 'number', required: false, default: 0.5 },
+      { name: 'NOTES', label: '备注', type: 'text', required: false },
+      { name: 'WINDOW', label: '禁用时段', type: 'string', required: false },
+    ]
+
+    const prefixedHtml = renderToStaticMarkup(
+      <Form
+        initialValues={{
+          event: {
+            BRANCH: 'releases/v0.36.0rc',
+            DRY_RUN: true,
+            RETRIES: 3,
+            RATIO: 1.5,
+            NOTES: 'sync-36-note',
+            WINDOW: '23:00-09:00',
+          },
+        }}
+      >
+        <ParamFormFields params={allTypeParams} namePrefix="event" />
+      </Form>,
+    )
+
+    for (const field of ['BRANCH', 'DRY_RUN', 'RETRIES', 'RATIO', 'NOTES', 'WINDOW']) {
+      expect(prefixedHtml).toContain(`id="event_${field}"`)
+    }
+    expect(prefixedHtml).toContain('releases/v0.36.0rc')
+    expect(prefixedHtml).toContain('aria-checked="true"')
+    expect(prefixedHtml).toContain('value="3"')
+    expect(prefixedHtml).toContain('value="1.5"')
+    expect(prefixedHtml).toContain('sync-36-note')
+    expect(prefixedHtml).toContain('value="23:00-09:00"')
+
+    const flatHtml = renderToStaticMarkup(
+      <Form initialValues={{ BRANCH: 'releases/v0.36.0rc', DRY_RUN: true }}>
+        <ParamFormFields params={allTypeParams.slice(0, 2)} />
+      </Form>,
+    )
+    expect(flatHtml).toContain('id="BRANCH"')
+    expect(flatHtml).toContain('id="DRY_RUN"')
+    expect(flatHtml).toContain('releases/v0.36.0rc')
+    expect(flatHtml).toContain('aria-checked="true"')
   })
 })

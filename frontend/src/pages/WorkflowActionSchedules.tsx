@@ -378,7 +378,10 @@ export default function WorkflowActionSchedules() {
                       options={commands.map(item => ({ value: item.id, label: item.name }))}
                       onChange={(next: number) => {
                         const target = commands.find(item => item.id === next)
-                        form.setFieldsValue({ event: buildParamInitialValues(target?.params ?? []) as Record<string, EventValue> })
+                        const initial = buildParamInitialValues(target?.params ?? []) as Record<string, EventValue>
+                        const nextEvent: Record<string, EventValue> = {}
+                        for (const param of target?.params ?? []) nextEvent[param.name] = initial[param.name]
+                        form.setFieldValue('event', nextEvent)
                       }}
                     />
                   </Form.Item>
@@ -413,7 +416,7 @@ export default function WorkflowActionSchedules() {
                   </Form.Item>
                 </Col>
               </Row>
-              {params.length > 0 && <ParamFormFields params={params} namePrefix="event" />}
+              {params.length > 0 && <ParamFormFields key={functionId ?? 'none'} params={params} namePrefix="event" />}
               <Space wrap style={{ marginBottom: 12 }}>
                 <Button type="primary" htmlType="submit" loading={save.isPending}
                   disabled={editingId === null && rows.length >= MAX_SCHEDULES}>
